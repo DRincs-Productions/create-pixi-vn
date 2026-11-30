@@ -16,11 +16,11 @@ try {
         filter: (source) => ![".git", "node_modules", "dist"].includes(path.basename(source)),
     });
     installPlugins({ rootFolder, plugins: [2] });
-    await execa("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], {
+    await execa("bun", ["install", "--ignore-scripts"], {
         cwd: rootFolder,
         stdio: "inherit",
     });
-    await execa("npm", ["exec", "--", "tsc", "-b"], {
+    await execa("bun", ["x", "tsc", "-b"], {
         cwd: rootFolder,
         stdio: "inherit",
     });

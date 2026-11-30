@@ -6,8 +6,27 @@ name: Created templates build
 on:
   workflow_dispatch:
     inputs:
+      template:
+        description: "Template to test (all: every template)"
+        type: choice
+        default: all
+        options:
+          - all
+          - visual-novel
+          - visual-novel-ink
+          - visual-novel-tauri
+          - visual-novel-ink-tauri
+          - point-and-click
+          - point-and-click-ink
+          - point-and-click-tauri
+          - point-and-click-ink-tauri
+          - interactive-fiction
+          - interactive-fiction-ink
+          - interactive-fiction-tauri
+          - interactive-fiction-ink-tauri
+          - lib
       package-manager:
-        description: "Package manager for every template (random: one picked at random per template)"
+        description: "Package manager (random: one picked at random per template)"
         type: choice
         default: random
         options: [random, npm, pnpm, yarn, bun]
@@ -23,27 +42,31 @@ permissions:
   contents: read
 
 jobs:
+  templates:
+    name: list the templates
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - id: list
+        run: |
+          all='["visual-novel","visual-novel-ink","visual-novel-tauri","visual-novel-ink-tauri","point-and-click","point-and-click-ink","point-and-click-tauri","point-and-click-ink-tauri","interactive-fiction","interactive-fiction-ink","interactive-fiction-tauri","interactive-fiction-ink-tauri","lib"]'
+          selected="${{ inputs.template }}"
+          if [ -z "$selected" ] || [ "$selected" = "all" ]; then
+            echo "list=$all" >> "$GITHUB_OUTPUT"
+          else
+            echo "list=[\"$selected\"]" >> "$GITHUB_OUTPUT"
+          fi
+
   create-and-build:
+    needs: templates
     name: ${{ matrix.template }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        template:
-          - visual-novel
-          - visual-novel-ink
-          - visual-novel-tauri
-          - visual-novel-ink-tauri
-          - point-and-click
-          - point-and-click-ink
-          - point-and-click-tauri
-          - point-and-click-ink-tauri
-          - interactive-fiction
-          - interactive-fiction-ink
-          - interactive-fiction-tauri
-          - interactive-fiction-ink-tauri
-          - lib
+        template: ${{ fromJSON(needs.templates.outputs.list) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -52,6 +75,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+
+      - name: setup bun (builds create-pixi-vn)
+        uses: oven-sh/setup-bun@v2
 
       - name: pick the package manager
         id: pm
@@ -69,18 +95,14 @@ jobs:
         with:
           version: 10
 
-      - name: setup bun
-        if: steps.pm.outputs.pm == 'bun'
-        uses: oven-sh/setup-bun@v2
-
       - name: setup yarn
         if: steps.pm.outputs.pm == 'yarn'
         run: npm install -g yarn
 
       - name: build create-pixi-vn
         run: |
-          npm install
-          npm run build
+          bun install --frozen-lockfile
+          bun run build
 
       - name: create the project and build it
         run: node scripts/test-created-template.mjs "${{ matrix.template }}" "${{ steps.pm.outputs.pm }}"

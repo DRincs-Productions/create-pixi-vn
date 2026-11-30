@@ -25,14 +25,14 @@
     "dist"
   ],
   "scripts": {
-    "start": "npm run build && node index.js",
+    "start": "bun run build && node index.js",
     "dev": "unbuild --stub",
     "build": "unbuild",
     "typecheck": "tsc --noEmit",
-    "test": "npm run build && node --test test/*.test.mjs",
-    "test:template": "npm run build && node scripts/test-quest-template.mjs",
-    "test:created": "npm run build && node scripts/test-created-template.mjs",
-    "prepublishOnly": "npm run build",
+    "test": "bun run build && node --test test/*.test.mjs",
+    "test:template": "bun run build && node scripts/test-quest-template.mjs",
+    "test:created": "bun run build && node scripts/test-created-template.mjs",
+    "prepublishOnly": "bun run build",
     "format": "biome format --write"
   },
   "engines": {
@@ -57,6 +57,7 @@
     "kolorist": "^1.8.0",
     "minimist": "^1.2.8",
     "shadcn": "^4.23.1",
+    "typescript": "^6.0.3",
     "unbuild": "^3.6.1"
   },
   "dependencies": {
