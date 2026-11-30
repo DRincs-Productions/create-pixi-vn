@@ -76,4 +76,15 @@ export default function applyPackageManager(rootFolder: string, pm: PackageManag
         });
     }
     if (pm.name === "pnpm") writePnpmWorkspace(rootFolder);
+    if (pm.name === "yarn" && (pm.yarnMajor ?? 0) >= 2) writeYarnrc(rootFolder);
+}
+
+/**
+ * Yarn 2+ defaults to Plug'n'Play, which Vite, AssetPack and native modules (sharp) do not support: the project
+ * needs a real `node_modules` folder.
+ */
+function writeYarnrc(rootFolder: string) {
+    const target = path.join(rootFolder, ".yarnrc.yml");
+    if (fs.existsSync(target)) return;
+    fs.writeFileSync(target, "nodeLinker: node-modules\n");
 }

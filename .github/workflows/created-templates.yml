@@ -97,7 +97,9 @@ jobs:
 
       - name: setup yarn
         if: steps.pm.outputs.pm == 'yarn'
-        run: npm install -g yarn
+        run: |
+          corepack enable
+          corepack prepare yarn@stable --activate
 
       - name: build create-pixi-vn
         run: |
@@ -105,4 +107,7 @@ jobs:
           bun run build
 
       - name: create the project and build it
+        env:
+          # A freshly created project has no lockfile: Yarn 2+ would refuse to create one on CI.
+          YARN_ENABLE_IMMUTABLE_INSTALLS: "false"
         run: node scripts/test-created-template.mjs "${{ matrix.template }}" "${{ steps.pm.outputs.pm }}"

@@ -104,6 +104,10 @@ describe("applyPackageManager on the real templates", () => {
                             assert.equal(pmSteps, nodeSteps, `${name}: one ${pm} setup per setup-node`);
                         }
                     }
+                    // Yarn 2+ (the projects here are created with yarn 9.9.9) must not use Plug'n'Play
+                    if (pm === "yarn") {
+                        assert.match(fs.readFileSync(path.join(dest, ".yarnrc.yml"), "utf8"), /^nodeLinker: node-modules$/m);
+                    }
                     if (pm === "pnpm" && JSON.parse(fs.readFileSync(path.join(dest, "package.json"), "utf8")).workspaces) {
                         assert.match(fs.readFileSync(path.join(dest, "pnpm-workspace.yaml"), "utf8"), /^packages:/);
                     }
@@ -113,4 +117,25 @@ describe("applyPackageManager on the real templates", () => {
             });
         }
     }
+});
+
+describe("applyPackageManager .yarnrc.yml", () => {
+    const run = (ua, existing) => {
+        const dest = fs.mkdtempSync(path.join(os.tmpdir(), "pixi-vn-yarnrc-"));
+        try {
+            fs.writeFileSync(path.join(dest, "package.json"), '{"name":"x","scripts":{"build":"vite build"}}');
+            if (existing) fs.writeFileSync(path.join(dest, ".yarnrc.yml"), existing);
+            applyPackageManager(dest, detectPackageManager(ua));
+            const f = path.join(dest, ".yarnrc.yml");
+            return fs.existsSync(f) ? fs.readFileSync(f, "utf8") : undefined;
+        } finally {
+            fs.rmSync(dest, { recursive: true, force: true });
+        }
+    };
+    it("uses node_modules with Yarn 2+", () => assert.equal(run("yarn/4.5.0 npm/? node/v22"), "nodeLinker: node-modules\n"));
+    it("is not written for Yarn classic or other managers", () => {
+        assert.equal(run("yarn/1.22.22 npm/? node/v22"), undefined);
+        assert.equal(run("pnpm/10.1.0 npm/? node/v22"), undefined);
+    });
+    it("keeps an existing .yarnrc.yml", () => assert.equal(run("yarn/4.5.0 npm/? node/v22", "nodeLinker: pnp\n"), "nodeLinker: pnp\n"));
 });
