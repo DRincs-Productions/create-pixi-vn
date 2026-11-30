@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import OverwriteEnum from "../enum/OverwriteEnum";
 import { copy, emptyDir, handleConflict } from "../utils/dir-utility";
 import t from "../i18n";
+import { LOCK_FILES } from "../utils/pkg-utility";
 
 const renameFiles: Record<string, string | undefined> = {
     _gitignore: ".gitignore",
@@ -105,7 +106,7 @@ export default async function creatingProject({
                 }
 
                 const promises = filesNames.map(async (fileName) => {
-                    if (fileName === ".git" || fileName === "package-lock.json") return;
+                    if (fileName === ".git" || LOCK_FILES.includes(fileName)) return;
 
 
                     const srcFile = path.join(templateDir, fileName);

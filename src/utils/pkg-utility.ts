@@ -7,3 +7,6 @@ export function pkgFromUserAgent(userAgent: string | undefined) {
         version: pkgSpecArr[1],
     };
 }
+
+/** Lockfiles shipped by the templates that must never end up in a created project. */
+export const LOCK_FILES = ["package-lock.json", "bun.lock", "bun.lockb"];

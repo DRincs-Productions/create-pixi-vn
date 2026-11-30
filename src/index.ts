@@ -14,7 +14,7 @@ import selectUIStyle from "./steps/selectUIStyle";
 import installAgentSkills from "./steps/installAgentSkills";
 import { asciiArtLog } from "./utils/easter-egg";
 import { isRovesProject, readProjectDependencies } from "./utils/roves";
-import { pkgFromUserAgent } from "./utils/pkg-utility";
+import { LOCK_FILES, pkgFromUserAgent } from "./utils/pkg-utility";
 import t from "./i18n";
 
 // Avoids autoconversion to number of the project name by defining that the args
@@ -67,9 +67,11 @@ async function init() {
 
         const { rootFolder, fileToOpen, canReplaceUI } = await selectTemplate();
 
-        const lockFile = path.join(rootFolder, "package-lock.json");
-        if (fs.existsSync(lockFile)) {
-            fs.rmSync(lockFile);
+        for (const lockName of LOCK_FILES) {
+            const lockFile = path.join(rootFolder, lockName);
+            if (fs.existsSync(lockFile)) {
+                fs.rmSync(lockFile);
+            }
         }
 
         const pkgInfo = pkgFromUserAgent(process.env.npm_config_user_agent);
