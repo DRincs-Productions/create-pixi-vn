@@ -7,6 +7,7 @@ import path from "node:path";
 import open from "open";
 import which from "which";
 import addPlugins, { PLUGIN_IDS } from "./steps/addPlugins";
+import applyPackageManager from "./steps/applyPackageManager";
 import gitInit from "./steps/gitInit";
 import selectIDE from "./steps/selectIDE";
 import selectTemplate from "./steps/selectTemplate";
@@ -14,7 +15,8 @@ import selectUIStyle from "./steps/selectUIStyle";
 import installAgentSkills from "./steps/installAgentSkills";
 import { asciiArtLog } from "./utils/easter-egg";
 import { isRovesProject, readProjectDependencies } from "./utils/roves";
-import { LOCK_FILES, pkgFromUserAgent } from "./utils/pkg-utility";
+import { LOCK_FILES } from "./utils/pkg-utility";
+import { detectPackageManager } from "./utils/package-manager";
 import t from "./i18n";
 
 // Avoids autoconversion to number of the project name by defining that the args
@@ -74,8 +76,9 @@ async function init() {
             }
         }
 
-        const pkgInfo = pkgFromUserAgent(process.env.npm_config_user_agent);
-        const pkgManager = pkgInfo ? pkgInfo.name : "npm";
+        const packageManager = detectPackageManager(process.env.npm_config_user_agent);
+        const pkgManager = packageManager.name;
+        applyPackageManager(rootFolder, packageManager);
 
         const cdProjectName = path.relative(cwd, rootFolder);
 

@@ -16,6 +16,14 @@ You can start using Pixi’VN by initializing a new project. To create a new pro
 npm create pixi-vn@latest
 ```
 
+Besides `npm`, the other package managers are supported too (`pnpm`, `yarn` and `bun`):
+
+```bash
+pnpm create pixi-vn@latest
+yarn create pixi-vn
+bun create pixi-vn@latest
+```
+
 ## Plugins
 
 At the end of the project creation you are asked whether to add optional plugins. You can also add them later to an existing project created from a template, from the project folder:
