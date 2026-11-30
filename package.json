@@ -31,6 +31,7 @@
     "typecheck": "tsc --noEmit",
     "test": "npm run build && node --test test/*.test.mjs",
     "test:template": "npm run build && node scripts/test-quest-template.mjs",
+    "test:created": "npm run build && node scripts/test-created-template.mjs",
     "prepublishOnly": "npm run build",
     "format": "biome format --write"
   },
