@@ -44,6 +44,11 @@ async function init() {
             return;
         }
 
+        // Yarn does not install peer dependencies: some templates (libraries) cannot be installed with it.
+        if (detectPackageManager(process.env.npm_config_user_agent).name === "yarn") {
+            log.warn(t("yarnCompatibility"));
+        }
+
         if (argv._[0] === "add") {
             const ids = argv._.slice(1);
             const dirIndex = ids.findIndex((i) => !(i in PLUGIN_IDS));

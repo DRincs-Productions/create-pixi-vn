@@ -24,6 +24,8 @@ const translations = {
         pluginLive2DHint: "Animated Live2D characters (@drincs/pixi-vn-live2d).",
         pluginSpine2D: "Spine 2D",
         pluginSpine2DHint: "Skeletal Spine 2D animations (@drincs/pixi-vn-spine).",
+        yarnCompatibility:
+            "Yarn has limited compatibility with Pixi’VN: it does not install peer dependencies, so some projects (such as libraries) may not install or build. For the best experience use npm, pnpm or bun.",
         pluginsInstallNote:
             "Plugin dependencies were added to package.json; they will be installed with your next install.",
         uiPrompt: "Select the UI framework you want to use:",
@@ -165,6 +167,8 @@ const translations = {
         pluginLive2DHint: "Personaggi animati Live2D (@drincs/pixi-vn-live2d).",
         pluginSpine2D: "Spine 2D",
         pluginSpine2DHint: "Animazioni scheletriche Spine 2D (@drincs/pixi-vn-spine).",
+        yarnCompatibility:
+            "Yarn ha una compatibilità limitata con Pixi’VN: non installa le peer dependency, quindi alcuni progetti (come le librerie) potrebbero non installarsi o non compilare. Per un’esperienza migliore usa npm, pnpm o bun.",
         pluginsInstallNote:
             "Le dipendenze dei plugin sono state aggiunte a package.json; verranno installate al prossimo install.",
         uiPrompt: "Seleziona il framework UI da usare:",
@@ -307,6 +311,8 @@ const translations = {
         pluginLive2DHint: "Personajes animados Live2D (@drincs/pixi-vn-live2d).",
         pluginSpine2D: "Spine 2D",
         pluginSpine2DHint: "Animaciones esqueléticas Spine 2D (@drincs/pixi-vn-spine).",
+        yarnCompatibility:
+            "Yarn tiene una compatibilidad limitada con Pixi’VN: no instala las peer dependencies, por lo que algunos proyectos (como las bibliotecas) podrían no instalarse o no compilar. Para una mejor experiencia usa npm, pnpm o bun.",
         pluginsInstallNote:
             "Las dependencias de los plugins se han añadido a package.json; se instalarán en tu próxima instalación.",
         uiPrompt: "Selecciona el framework de interfaz:",
@@ -449,6 +455,8 @@ const translations = {
         pluginLive2DHint: "Personnages animés Live2D (@drincs/pixi-vn-live2d).",
         pluginSpine2D: "Spine 2D",
         pluginSpine2DHint: "Animations squelettiques Spine 2D (@drincs/pixi-vn-spine).",
+        yarnCompatibility:
+            "Yarn a une compatibilité limitée avec Pixi’VN : il n’installe pas les peer dependencies, certains projets (comme les bibliothèques) peuvent donc ne pas s’installer ou ne pas compiler. Pour une meilleure expérience, utilisez npm, pnpm ou bun.",
         pluginsInstallNote:
             "Les dépendances des plugins ont été ajoutées à package.json ; elles seront installées lors de votre prochaine installation.",
         uiPrompt: "Sélectionnez le framework d’interface :",
@@ -592,6 +600,8 @@ const translations = {
         pluginLive2DHint: "Animierte Live2D-Charaktere (@drincs/pixi-vn-live2d).",
         pluginSpine2D: "Spine 2D",
         pluginSpine2DHint: "Skelettanimationen mit Spine 2D (@drincs/pixi-vn-spine).",
+        yarnCompatibility:
+            "Yarn ist nur eingeschränkt mit Pixi’VN kompatibel: Es installiert keine Peer-Dependencies, daher lassen sich manche Projekte (z. B. Bibliotheken) möglicherweise nicht installieren oder bauen. Für die beste Erfahrung verwende npm, pnpm oder bun.",
         pluginsInstallNote:
             "Die Plugin-Abhängigkeiten wurden zu package.json hinzugefügt; sie werden bei der nächsten Installation installiert.",
         uiPrompt: "Wähle das UI-Framework aus:",
@@ -733,6 +743,8 @@ const translations = {
         pluginLive2DHint: "Personagens animados Live2D (@drincs/pixi-vn-live2d).",
         pluginSpine2D: "Spine 2D",
         pluginSpine2DHint: "Animações esqueléticas Spine 2D (@drincs/pixi-vn-spine).",
+        yarnCompatibility:
+            "O Yarn tem compatibilidade limitada com o Pixi’VN: ele não instala as peer dependencies, por isso alguns projetos (como bibliotecas) podem não instalar ou não compilar. Para uma melhor experiência, use npm, pnpm ou bun.",
         pluginsInstallNote:
             "As dependências dos plugins foram adicionadas ao package.json; serão instaladas na sua próxima instalação.",
         uiPrompt: "Selecione o framework de interface:",

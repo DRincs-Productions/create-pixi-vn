@@ -15,9 +15,11 @@ import { LOCK_FILES } from "../dist/utils/pkg-utility.mjs";
 
 const MANAGERS = ["npm", "pnpm", "yarn", "bun"];
 const template = process.argv[2];
-const pm = process.argv[3] ?? process.env.PM ?? MANAGERS[Math.floor(Math.random() * MANAGERS.length)];
-if (!template || !MANAGERS.includes(pm)) {
-    throw new Error(`Usage: test-created-template.mjs <template> [${MANAGERS.join("|")}]`);
+// Yarn does not install peer dependencies: libraries are not supported with it (the CLI warns the user).
+const allowed = template === "lib" ? MANAGERS.filter((m) => m !== "yarn") : MANAGERS;
+const pm = process.argv[3] ?? process.env.PM ?? allowed[Math.floor(Math.random() * allowed.length)];
+if (!template || !allowed.includes(pm)) {
+    throw new Error(`Usage: test-created-template.mjs <template> [${allowed.join("|")}]`);
 }
 
 const templateDir = fileURLToPath(

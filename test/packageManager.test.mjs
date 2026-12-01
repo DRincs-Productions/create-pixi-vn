@@ -70,7 +70,8 @@ describe("rewriteCommands", () => {
 
 describe("applyPackageManager on the real templates", () => {
     for (const template of templates) {
-        for (const pm of managers) {
+        // Yarn does not install peer dependencies: libraries are not supported with it (the CLI warns the user).
+        for (const pm of managers.filter((m) => !(m === "yarn" && path.basename(template) === "lib"))) {
             it(`${path.basename(template)} → ${pm}`, () => {
                 const dest = createProject(template, pm);
                 try {

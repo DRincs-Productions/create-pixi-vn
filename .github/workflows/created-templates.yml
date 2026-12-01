@@ -83,8 +83,14 @@ jobs:
         id: pm
         run: |
           pm="${{ inputs.package-manager }}"
+          # Yarn does not install peer dependencies: libraries are not supported with it (the CLI warns the user).
+          managers="npm pnpm yarn bun"
+          if [ "${{ matrix.template }}" = "lib" ]; then
+            managers="npm pnpm bun"
+            if [ "$pm" = "yarn" ]; then pm=random; fi
+          fi
           if [ -z "$pm" ] || [ "$pm" = "random" ]; then
-            pm=$(shuf -e npm pnpm yarn bun -n 1)
+            pm=$(shuf -e $managers -n 1)
           fi
           echo "pm=$pm" >> "$GITHUB_OUTPUT"
           echo "${{ matrix.template }} → $pm" >> "$GITHUB_STEP_SUMMARY"
