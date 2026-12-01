@@ -107,6 +107,11 @@ describe("applyPackageManager on the real templates", () => {
                     // Yarn 2+ (the projects here are created with yarn 9.9.9) must not use Plug'n'Play
                     if (pm === "yarn") {
                         assert.match(fs.readFileSync(path.join(dest, ".yarnrc.yml"), "utf8"), /^nodeLinker: node-modules$/m);
+                        assert.match(fs.readFileSync(path.join(dest, ".yarnrc.yml"), "utf8"), /^ {2}- "@drincs\/\*"$/m);
+                    }
+                    // pnpm installs a flat node_modules (preserveSymlinks, transitive imports)
+                    if (pm === "pnpm") {
+                        assert.match(fs.readFileSync(path.join(dest, ".npmrc"), "utf8"), /^node-linker=hoisted$/m);
                     }
                     if (pm === "pnpm" && JSON.parse(fs.readFileSync(path.join(dest, "package.json"), "utf8")).workspaces) {
                         assert.match(fs.readFileSync(path.join(dest, "pnpm-workspace.yaml"), "utf8"), /^packages:/);
@@ -132,10 +137,37 @@ describe("applyPackageManager .yarnrc.yml", () => {
             fs.rmSync(dest, { recursive: true, force: true });
         }
     };
-    it("uses node_modules with Yarn 2+", () => assert.equal(run("yarn/4.5.0 npm/? node/v22"), "nodeLinker: node-modules\n"));
+    it("uses node_modules and exempts @drincs from the age gate with Yarn 2+", () =>
+        assert.equal(run("yarn/4.5.0 npm/? node/v22"), 'nodeLinker: node-modules\nnpmPreapprovedPackages:\n  - "@drincs/*"\n'));
     it("is not written for Yarn classic or other managers", () => {
         assert.equal(run("yarn/1.22.22 npm/? node/v22"), undefined);
         assert.equal(run("pnpm/10.1.0 npm/? node/v22"), undefined);
     });
     it("keeps an existing .yarnrc.yml", () => assert.equal(run("yarn/4.5.0 npm/? node/v22", "nodeLinker: pnp\n"), "nodeLinker: pnp\n"));
+});
+
+describe("applyPackageManager .npmrc", () => {
+    const run = (ua, existing) => {
+        const dest = fs.mkdtempSync(path.join(os.tmpdir(), "pixi-vn-npmrc-"));
+        try {
+            fs.writeFileSync(path.join(dest, "package.json"), '{"name":"x","scripts":{"build":"vite build"}}');
+            if (existing !== undefined) fs.writeFileSync(path.join(dest, ".npmrc"), existing);
+            applyPackageManager(dest, detectPackageManager(ua));
+            const f = path.join(dest, ".npmrc");
+            return fs.existsSync(f) ? fs.readFileSync(f, "utf8") : undefined;
+        } finally {
+            fs.rmSync(dest, { recursive: true, force: true });
+        }
+    };
+    const pnpm = "pnpm/10.1.0 npm/? node/v22";
+    it("uses a hoisted node_modules with pnpm", () => assert.equal(run(pnpm), "node-linker=hoisted\n"));
+    it("is not written for the other managers", () => {
+        for (const ua of ["npm/11.0.0 node/v22", "yarn/4.5.0 npm/? node/v22", "bun/1.2.0 npm/? node/v22"]) {
+            assert.equal(run(ua), undefined, ua);
+        }
+    });
+    it("appends to an existing .npmrc and keeps an explicit node-linker", () => {
+        assert.equal(run(pnpm, "save-exact=true"), "save-exact=true\nnode-linker=hoisted\n");
+        assert.equal(run(pnpm, "node-linker=isolated\n"), "node-linker=isolated\n");
+    });
 });

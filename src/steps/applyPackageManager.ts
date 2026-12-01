@@ -75,16 +75,37 @@ export default function applyPackageManager(rootFolder: string, pm: PackageManag
             return next;
         });
     }
-    if (pm.name === "pnpm") writePnpmWorkspace(rootFolder);
+    if (pm.name === "pnpm") {
+        writePnpmWorkspace(rootFolder);
+        writeNpmrc(rootFolder);
+    }
     if (pm.name === "yarn" && (pm.yarnMajor ?? 0) >= 2) writeYarnrc(rootFolder);
 }
 
 /**
- * Yarn 2+ defaults to Plug'n'Play, which Vite, AssetPack and native modules (sharp) do not support: the project
- * needs a real `node_modules` folder.
+ * Yarn 2+ settings the templates need:
+ * - Plug'n'Play (the default) is not supported by Vite, AssetPack and native modules (sharp): use `node_modules`;
+ * - Yarn 4.10+ quarantines versions published in the last day (`npmMinimalAgeGate`), and the templates require the
+ *   latest Pixi'VN releases, often published hours before: the `@drincs` packages are exempted.
  */
+export const YARNRC = 'nodeLinker: node-modules\nnpmPreapprovedPackages:\n  - "@drincs/*"\n';
+
+/**
+ * pnpm links every package through symlinks and only exposes direct dependencies. The templates are written for a
+ * flat `node_modules`: Vite runs with `resolve.preserveSymlinks` (so dependencies of linked packages, such as
+ * `framer-motion` for `motion`, are not found) and some imports come from transitive dependencies (`zod`).
+ */
+export const PNPM_NODE_LINKER = "node-linker=hoisted";
+
+function writeNpmrc(rootFolder: string) {
+    const target = path.join(rootFolder, ".npmrc");
+    const text = fs.existsSync(target) ? fs.readFileSync(target, "utf8") : "";
+    if (/^\s*node-linker\s*=/m.test(text)) return;
+    fs.writeFileSync(target, `${text}${text && !text.endsWith("\n") ? "\n" : ""}${PNPM_NODE_LINKER}\n`);
+}
+
 function writeYarnrc(rootFolder: string) {
     const target = path.join(rootFolder, ".yarnrc.yml");
     if (fs.existsSync(target)) return;
-    fs.writeFileSync(target, "nodeLinker: node-modules\n");
+    fs.writeFileSync(target, YARNRC);
 }
