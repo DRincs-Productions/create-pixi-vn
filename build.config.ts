@@ -1,7 +1,7 @@
 import { defineBuildConfig } from "unbuild";
 
 export default defineBuildConfig({
-    entries: ["src/index", "src/steps/installPlugins", "src/steps/addPlugins", "src/steps/installAgentSkills", "src/utils/roves", "src/utils/pkg-utility", "src/utils/package-manager", "src/steps/applyPackageManager"],
+    entries: ["src/index", "src/steps/installPlugins", "src/steps/addPlugins", "src/steps/installAgentSkills", "src/utils/roves", "src/utils/pkg-utility", "src/utils/package-manager", "src/steps/applyPackageManager", "src/utils/placeholders"],
     clean: true,
     rollup: {
         inlineDependencies: true,

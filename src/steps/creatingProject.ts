@@ -6,46 +6,11 @@ import OverwriteEnum from "../enum/OverwriteEnum";
 import { copy, emptyDir, handleConflict } from "../utils/dir-utility";
 import t from "../i18n";
 import { LOCK_FILES } from "../utils/pkg-utility";
+import { replacePlaceholders } from "../utils/placeholders";
 
 const renameFiles: Record<string, string | undefined> = {
     _gitignore: ".gitignore",
 };
-
-function applyReplacements(
-    content: string,
-    packageName: string,
-    description: string,
-    projectName: string,
-    identifier?: string,
-): string {
-    content = content.replace(/my-app-package-name/g, packageName);
-    content = content.replace(/my-app-description/g, description);
-    content = content.replace(/my-app-project-name/g, projectName);
-    if (identifier) {
-        content = content.replace(/com\.my-app-project-name\.app/g, identifier);
-    }
-    return content;
-}
-
-function replacePlaceholders(
-    filePath: string,
-    packageName: string,
-    description: string,
-    projectName: string,
-    identifier?: string,
-) {
-    if (!fs.existsSync(filePath)) return;
-    fs.writeFileSync(
-        filePath,
-        applyReplacements(
-            fs.readFileSync(filePath, "utf-8"),
-            packageName,
-            description,
-            projectName,
-            identifier,
-        ),
-    );
-}
 
 export default async function creatingProject({
     rootFolder,
@@ -79,13 +44,8 @@ export default async function creatingProject({
                     `${template}`,
                 );
 
-                const write = (file: string, content?: string) => {
-                    const targetPath = path.join(rootFolder, renameFiles[file] ?? file);
-                    if (content) {
-                        fs.writeFileSync(targetPath, content);
-                    } else {
-                        copy(path.join(templateDir, file), targetPath, overwrite);
-                    }
+                const write = (file: string) => {
+                    copy(path.join(templateDir, file), path.join(rootFolder, renameFiles[file] ?? file), overwrite);
                 };
 
                 const filesNames = fs.readdirSync(templateDir);
@@ -159,49 +119,12 @@ export default async function creatingProject({
                         }
                     }
 
-                    switch (fileName) {
-                        case "package.json":
-                        case "vite.config.ts":
-                        case "index.html":
-                        case "README.md": {
-                            write(
-                                fileName,
-                                applyReplacements(
-                                    fs.readFileSync(srcFile, "utf-8"),
-                                    packageName,
-                                    description,
-                                    projectName,
-                                ),
-                            );
-                            break;
-                        }
-                        default:
-                            write(fileName);
-                    }
+                    write(fileName);
                 });
                 await Promise.all(promises);
 
-                // If .vscode exists → replace placeholders in launch.json
-                replacePlaceholders(
-                    path.join(rootFolder, ".vscode", "launch.json"),
-                    packageName,
-                    description,
-                    projectName,
-                );
-
-                // If src-tauri exists → replace placeholders in Cargo.toml and tauri.conf.json
-                const srcTauriDir = path.join(rootFolder, "src-tauri");
-                if (fs.existsSync(srcTauriDir)) {
-                    for (const fileName of ["Cargo.toml", "tauri.conf.json"]) {
-                        replacePlaceholders(
-                            path.join(srcTauriDir, fileName),
-                            packageName,
-                            description,
-                            projectName,
-                            identifier,
-                        );
-                    }
-                }
+                // Replace the template placeholders (package name, description, ...) in the copied files
+                replacePlaceholders(rootFolder, packageName, description, projectName, identifier);
 
                 // If _github exists → rename it to .github
                 const srcGitHubDir = path.join(rootFolder, "_github");
