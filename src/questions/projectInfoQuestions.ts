@@ -4,7 +4,7 @@ import path from "node:path";
 import { DEFAULT_PROJECT_NAME } from "../constats";
 import OverwriteEnum from "../enum/OverwriteEnum";
 import { isEmptyDir } from "../utils/dir-utility";
-import { isValidPackageName, toValidPackageName } from "../utils/package-utility";
+import { isValidPackageName, toDirectoryName, toValidPackageName } from "../utils/package-utility";
 import t from "../i18n";
 
 export default async function projectInfoQuestions() {
@@ -48,8 +48,8 @@ export default async function projectInfoQuestions() {
     const currentDirectory = path.basename(path.resolve());
     const foltderName = await text({
         message: t("targetDirectory"),
-        defaultValue: packageName,
-        placeholder: `${packageName} (${t("targetDirectoryHint", { name: currentDirectory })})`,
+        defaultValue: toDirectoryName(packageName),
+        placeholder: `${toDirectoryName(packageName)} (${t("targetDirectoryHint", { name: currentDirectory })})`,
     });
     if (isCancel(foltderName)) {
         cancel(t("operationCancelled"));
