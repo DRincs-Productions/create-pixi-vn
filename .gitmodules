@@ -1,18 +1,18 @@
 [submodule "templates/react/visual-novel"]
 	path = templates/react/visual-novel
-	url = https://github.com/DRincs-Productions/pixi-vn-react-template
+	url = https://github.com/DRincs-Productions/visual-novel-template
 	branch = main
 [submodule "templates/react/visual-novel-tauri"]
 	path = templates/react/visual-novel-tauri
-	url = https://github.com/DRincs-Productions/pixi-vn-react-template
+	url = https://github.com/DRincs-Productions/visual-novel-template
 	branch = tauri
 [submodule "templates/react/visual-novel-ink"]
 	path = templates/react/visual-novel-ink
 	branch = ink
-	url = https://github.com/DRincs-Productions/pixi-vn-react-template
+	url = https://github.com/DRincs-Productions/visual-novel-template
 [submodule "templates/react/visual-novel-ink-tauri"]
 	path = templates/react/visual-novel-ink-tauri
-	url = https://github.com/DRincs-Productions/pixi-vn-react-template
+	url = https://github.com/DRincs-Productions/visual-novel-template
 	branch = ink-tauri
 [submodule "templates/game-engine"]
 	path = templates/game-engine
@@ -20,19 +20,19 @@
 	branch = main
 [submodule "templates/react/point-and-click"]
 	path = templates/react/point-and-click
-	url = https://github.com/DRincs-Productions/nqtr-react-template
+	url = https://github.com/DRincs-Productions/point-and-click-template
 	branch = main
 [submodule "templates/react/point-and-click-ink"]
 	path = templates/react/point-and-click-ink
-	url = https://github.com/DRincs-Productions/nqtr-react-template
+	url = https://github.com/DRincs-Productions/point-and-click-template
 	branch = ink
 [submodule "templates/react/point-and-click-ink-tauri"]
 	path = templates/react/point-and-click-ink-tauri
-	url = https://github.com/DRincs-Productions/nqtr-react-template
+	url = https://github.com/DRincs-Productions/point-and-click-template
 	branch = ink-tauri
 [submodule "templates/react/point-and-click-tauri"]
 	path = templates/react/point-and-click-tauri
-	url = https://github.com/DRincs-Productions/nqtr-react-template
+	url = https://github.com/DRincs-Productions/point-and-click-template
 	branch = tauri
 [submodule "templates/lib"]
 	path = templates/lib
