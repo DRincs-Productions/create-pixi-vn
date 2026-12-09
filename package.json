@@ -1,7 +1,7 @@
 {
   "name": "create-pixi-vn",
   "description": "Create a new Pixi’VN project",
-  "version": "2.2.30",
+  "version": "2.2.31",
   "type": "module",
   "license": "GPL-3.0",
   "author": "DRincs-Productions",
@@ -56,7 +56,7 @@
     "inquirer": "^14.2.5",
     "kolorist": "^1.8.0",
     "minimist": "^1.2.8",
-    "shadcn": "^4.24.0",
+    "shadcn": "^4.24.1",
     "typescript": "^6.0.3",
     "unbuild": "^3.6.1"
   },
