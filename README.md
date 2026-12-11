@@ -36,6 +36,7 @@ npm create pixi-vn@latest add <plugin>...
 | --- | --- | --- |
 | Quest system | Adds quests to your game with a quest menu in the UI, built on [NQTR](https://pixi-vn.com/nqtr) (`@drincs/nqtr`). | `npm create pixi-vn@latest add quest-system` |
 | Spine 2D | Lets you show and animate [Spine 2D](https://esotericsoftware.com/) skeletal animations for characters and objects (`@drincs/pixi-vn-spine`). | `npm create pixi-vn@latest add spine2d` |
+| Ink | Adds Ink to an existing React template, with an example knot in `ink/ink-example.ink` that TypeScript can call as `narration.call("ink_example", props)`. | `npm create pixi-vn@latest add ink` |
 | Live2D | Lets you show and animate [Live2D](https://www.live2d.com/) models for characters (`@drincs/pixi-vn-live2d`). | `npm create pixi-vn@latest add live2d` |
 | Aseprite | Converts `.aseprite`, `.ase` and `.pxo` files into assets usable directly by `AnimatedSprite`, as an [AssetPack](https://pixijs.io/assetpack/) plugin (`@drincs/assetpack-plugin-aseprite`). | `npm create pixi-vn@latest add aseprite` |
 

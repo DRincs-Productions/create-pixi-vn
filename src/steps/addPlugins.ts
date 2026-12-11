@@ -2,7 +2,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import PluginEnum from "../enum/PluginEnum";
-import installPlugins, { PLUGINS } from "./installPlugins";
+import { LOCK_FILES } from "../utils/pkg-utility";
+import installPlugins, { PLUGINS, verifyInk } from "./installPlugins";
 
 /** Ids accepted by `create-pixi-vn add <plugin>`. Every new plugin needs one. */
 export const PLUGIN_IDS: Record<string, PluginEnum> = {
@@ -10,9 +11,13 @@ export const PLUGIN_IDS: Record<string, PluginEnum> = {
     spine2d: PluginEnum.Spine2D,
     live2d: PluginEnum.Live2D,
     aseprite: PluginEnum.Aseprite,
+    ink: PluginEnum.Ink,
 };
 
-const IGNORED = new Set(["node_modules", ".git", "dist", "target", ".back"]);
+const IGNORED = new Set([
+    "node_modules", ".git", "dist", "target", ".back",
+    ...LOCK_FILES, "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock",
+]);
 
 function listFiles(root: string): string[] {
     if (!fs.existsSync(root)) return [];
@@ -38,6 +43,10 @@ function verify(rootFolder: string, plugins: PluginEnum[]) {
         const cfg = PLUGINS[plugin];
         const hasDep = pkg.dependencies?.[cfg.dependency] || pkg.devDependencies?.[cfg.dependency];
         if (!hasDep) throw new Error(`could not add ${cfg.dependency} to package.json`);
+        if (plugin === PluginEnum.Ink) {
+            verifyInk(rootFolder);
+            continue;
+        }
         if (plugin === PluginEnum.Aseprite) {
             const cfgPath = path.join(rootFolder, ".assetpack.ts");
             if (!fs.existsSync(cfgPath) || !fs.readFileSync(cfgPath, "utf-8").includes("aseprite(")) {
@@ -48,7 +57,8 @@ function verify(rootFolder: string, plugins: PluginEnum[]) {
         for (const line of cfg.mainImports) {
             if (!mainContent.includes(line)) throw new Error(`could not update ${path.basename(main)}`);
         }
-        if (vite !== undefined && !vite.includes(cfg.manualChunk)) {
+        const usesAutomaticChunks = vite?.includes("vitePluginPixivn(") && !/\bmanualChunks\s*[:(]/.test(vite);
+        if (vite !== undefined && !vite.includes(cfg.manualChunk) && !usesAutomaticChunks) {
             throw new Error("could not update vite.config.ts (pixi.js chunk rule not found)");
         }
     }
@@ -70,7 +80,7 @@ export function addPlugins({ rootFolder, plugins }: { rootFolder: string; plugin
             recursive: true,
             filter: (src) => !IGNORED.has(path.basename(src)),
         });
-        installPlugins({ rootFolder: tmp, plugins });
+        installPlugins({ rootFolder: tmp, plugins, autoInstallAseprite: false });
         verify(tmp, plugins);
     } finally {
         fs.rmSync(tmp, { recursive: true, force: true });
@@ -84,7 +94,7 @@ export function addPlugins({ rootFolder, plugins }: { rootFolder: string; plugin
         backups.push(file);
     }
     try {
-        installPlugins({ rootFolder, plugins });
+        installPlugins({ rootFolder, plugins, autoInstallAseprite: false });
         verify(rootFolder, plugins);
     } catch (error) {
         for (const file of listFiles(rootFolder)) {

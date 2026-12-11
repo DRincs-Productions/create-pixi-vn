@@ -105,7 +105,51 @@ describe("addPlugins (create-pixi-vn add)", () => {
     });
 
     it("exposes a command id for every plugin", () => {
-        assert.deepEqual(Object.keys(PLUGIN_IDS).sort(), ["aseprite", "live2d", "quest-system", "spine2d"]);
+        assert.deepEqual(Object.keys(PLUGIN_IDS).sort(), ["aseprite", "ink", "live2d", "quest-system", "spine2d"]);
+    });
+
+    it("adds Ink and Spine to a React template while preserving TypeScript narration", () => {
+        const template = path.resolve("templates/react/visual-novel");
+        const copied = [
+            "package.json", "vite.config.ts", "src/main.tsx", "src/routes/__root.tsx",
+            "src/content/index.ts", "src/content/labels/start.label.ts", "src/lib/i18n.ts", ".gitignore", ".assetpack.ts",
+        ];
+        const originals = Object.fromEntries(copied.map((file) => [file, readProjectFile(template, file)]));
+        const root = createProject(originals);
+        addPlugins({ rootFolder: root, plugins: [PLUGIN_IDS.spine2d, PLUGIN_IDS.ink] });
+        const pkg = JSON.parse(readProjectFile(root, "package.json"));
+        for (const dep of ["pixi-vn-ink", "pixi-vn-spine"]) {
+            assert.equal(pkg.dependencies[`@drincs/${dep}`], "latest");
+        }
+        assert.ok(!pkg.dependencies.zod);
+        assert.ok(!pkg.dependencies["@drincs/pixi-vn-json"]);
+        assert.ok(!pkg.devDependencies["@drincs/assetpack-plugin-aseprite"]);
+        assert.equal(readProjectFile(root, ".assetpack.ts"), originals[".assetpack.ts"]);
+        assert.match(readProjectFile(root, "src/main.tsx"), /import "@drincs\/pixi-vn-spine"/);
+        assert.match(readProjectFile(root, "vite.config.ts"), /vitePluginInk\(\{\s+animatorKit: true,[\s\S]*inkJsonOutputPattern:/);
+        assert.match(readProjectFile(root, "src/routes/__root.tsx"), /await setupPixivnViteData\(\);\s+await setupInkHmrListener\(\);/);
+        const handlers = "src/content/ink/hashtag-commands.ts";
+        assert.match(readProjectFile(root, handlers), /addBaseHashtagCommands\(\{ bundleIds, assetAliasIds \}\)/);
+        assert.match(readProjectFile(root, handlers), /createSpineHandler\(\);/);
+        assert.match(readProjectFile(root, "src/lib/i18n.ts"), /await generateJsonInkTranslation\(/);
+        assert.deepEqual(JSON.parse(readProjectFile(root, "src/assets/ink-manifest.gen.json")), []);
+        assert.match(readProjectFile(root, ".gitignore"), /^public\/ink-json$/m);
+        const sample = "ink/ink-example.ink";
+        assert.match(readProjectFile(root, sample), /^=== ink_example ===$/m);
+        assert.equal(readProjectFile(root, copied[5]), originals[copied[5]]);
+
+        writeFileSync(path.join(root, sample), "=== ink_example ===\nMy own story.\n-> DONE\n");
+        const checked = [...copied, handlers, sample];
+        const before = checked.map((file) => readProjectFile(root, file));
+        addPlugins({ rootFolder: root, plugins: [PLUGIN_IDS.ink] });
+        assert.deepEqual(checked.map((file) => readProjectFile(root, file)), before);
+    });
+
+    it("rejects Ink on unsupported projects without writing changes", () => {
+        const root = createProject(files());
+        assert.throws(() => addPlugins({ rootFolder: root, plugins: [PLUGIN_IDS.ink] }), /Ink requires/);
+        assert.equal(readProjectFile(root, "package.json"), "{}");
+        assert.ok(!existsSync(path.join(root, "ink")));
     });
 
     it("applies plugins and removes .back files", () => {
@@ -116,6 +160,20 @@ describe("addPlugins (create-pixi-vn add)", () => {
         assert.equal(pkg.dependencies["@drincs/pixi-vn-live2d"], "latest");
         assert.ok(!existsSync(path.join(root, "package.json.back")));
         assert.ok(!existsSync(path.join(root, "src/main.ts.back")));
+    });
+
+    it("preserves existing lockfiles and creates none when a project has no lockfile", () => {
+        const locks = ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb"];
+        const contents = Buffer.from([0, 255, 13, 10]);
+        const existing = createProject({ ...files(), ...Object.fromEntries(locks.map((file) => [file, contents])) });
+        const empty = createProject(files());
+        for (const rootFolder of [existing, empty]) {
+            addPlugins({ rootFolder, plugins: [PLUGIN_IDS.spine2d] });
+        }
+        for (const file of locks) {
+            assert.deepEqual(readFileSync(path.join(existing, file)), contents);
+            assert.ok(!existsSync(path.join(empty, file)));
+        }
     });
 
     it("leaves the project untouched when the dry run fails", () => {

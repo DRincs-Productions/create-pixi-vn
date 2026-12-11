@@ -13,6 +13,13 @@ type PluginConfig = {
 };
 
 export const PLUGINS: Record<PluginEnum, PluginConfig> = {
+    [PluginEnum.Ink]: {
+        dependency: "@drincs/pixi-vn-ink",
+        mainImports: [],
+        hashtagImport: "",
+        hashtagCall: "",
+        manualChunk: "",
+    },
     [PluginEnum.QuestSystem]: {
         dependency: "@drincs/nqtr",
         mainImports: [],
@@ -66,6 +73,106 @@ function insertAfterImports(content: string, imports: string[], statements: stri
 }
 
 const ASEPRITE_DEPENDENCY = "@drincs/assetpack-plugin-aseprite";
+const INK_LISTENER_IMPORT = 'import { setupInkHmrListener } from "@drincs/pixi-vn-ink/vite-listener";';
+const INK_VITE_IMPORT = 'import { vitePluginInk } from "@drincs/pixi-vn-ink/vite";';
+const INK_LISTENER_CALL = "await setupInkHmrListener();";
+const INK_EXAMPLE = "ink/ink-example.ink";
+const INK_HASHTAGS = "src/content/ink/hashtag-commands.ts";
+const INK_MANIFEST = "src/assets/ink-manifest.gen.json";
+
+function installInk(rootFolder: string) {
+    const read = (file: string) => fs.readFileSync(path.join(rootFolder, file), "utf-8");
+    const write = (file: string, content: string) => fs.writeFileSync(path.join(rootFolder, file), content);
+    const exists = (file: string) => fs.existsSync(path.join(rootFolder, file));
+    const viteFile = "vite.config.ts";
+    const routeFile = "src/routes/__root.tsx";
+    if (!exists(viteFile) || !exists(routeFile) || !exists("src/content/index.ts")) {
+        throw new Error("Ink requires a Pixi’VN React template with a Vite config, root route and content registry");
+    }
+
+    let vite = read(viteFile);
+    if (!vite.includes("vitePluginInk(")) {
+        const pluginAnchor = /^([ \t]+)VitePWA\(/m;
+        if (!vite.includes("vitePluginPixivn(") || !pluginAnchor.test(vite)) {
+            throw new Error("could not locate the Pixi’VN plugin list in vite.config.ts");
+        }
+        vite = vite.replace(pluginAnchor, (_, indent: string) => {
+            const options = [
+                ...(vite.includes("@animatorkit/editor/vite") ? ["animatorKit: true,"] : []),
+                'inkGlob: "./ink/**/*.ink",',
+                'inkJsonOutputPattern: "./public/ink-json/[path][name].gen.json",',
+                `inkJsonManifestPath: "./${INK_MANIFEST}",`,
+            ];
+            return `${indent}vitePluginInk({\n${options.map((line) => `${indent}    ${line}\n`).join("")}${indent}}),\n${indent}VitePWA(`;
+        });
+        write(viteFile, insertAfterImports(vite, [INK_VITE_IMPORT]));
+    }
+
+    const route = read(routeFile);
+    if (!route.includes(INK_LISTENER_CALL)) {
+        const setup = /^([ \t]*)await setupPixivnViteData\(\);/m;
+        if (!setup.test(route)) throw new Error("could not locate Pixi’VN initialization in the root route");
+        const updated = route.replace(setup, (line, indent) => `${line}\n${indent}${INK_LISTENER_CALL}`);
+        write(routeFile, insertAfterImports(updated, [INK_LISTENER_IMPORT]));
+    }
+
+    if (!exists(INK_HASHTAGS)) {
+        fs.mkdirSync(path.join(rootFolder, path.dirname(INK_HASHTAGS)), { recursive: true });
+        write(INK_HASHTAGS, [
+            'import { assetAliasIds, bundleIds } from "@/pixi-vn.keys.gen";',
+            'import { addBaseHashtagCommands } from "@drincs/pixi-vn-ink";',
+            "",
+            "addBaseHashtagCommands({ bundleIds, assetAliasIds });",
+            "",
+        ].join("\n"));
+    }
+    const i18nFile = "src/lib/i18n.ts";
+    if (vite.includes(`"./${INK_MANIFEST}"`) && !exists(INK_MANIFEST)) {
+        fs.mkdirSync(path.join(rootFolder, path.dirname(INK_MANIFEST)), { recursive: true });
+        write(INK_MANIFEST, "[]\n");
+    }
+    if (exists(i18nFile) && vite.includes(`"./${INK_MANIFEST}"`)) {
+        const i18n = read(i18nFile);
+        const resource = "const data = await getLocalesResource(lng);";
+        if (!i18n.includes("generateJsonInkTranslation") && i18n.includes(resource)) {
+            const updated = i18n.replace(resource, [
+                "const data = { ...await getLocalesResource(lng) };",
+                "delete data.default;",
+                "data.narration = { ...data.narration };",
+                'const { default: inkFiles } = await import("@/assets/ink-manifest.gen.json");',
+                "for (const file of inkFiles) {",
+                "    const response = await fetch(file);",
+                "    if (!response.ok) throw new Error(`Could not load Ink translations from ${file}`);",
+                "    await generateJsonInkTranslation(await response.json(), data.narration);",
+                "}",
+            ].join("\n    "));
+            write(i18nFile, insertAfterImports(updated, [
+                'import { generateJsonInkTranslation } from "@drincs/pixi-vn-ink";',
+            ]));
+        }
+    }
+    if (!exists(INK_EXAMPLE)) {
+        fs.mkdirSync(path.join(rootFolder, path.dirname(INK_EXAMPLE)), { recursive: true });
+        write(INK_EXAMPLE, "// Call this knot from TypeScript with narration.call(\"ink_example\", props).\n=== ink_example ===\nHello from Ink!\n* [Continue]\n  Ink and TypeScript can share the same story.\n  -> DONE\n");
+    }
+    const ignore = exists(".gitignore") ? read(".gitignore") : "";
+    if (!ignore.split(/\r?\n/).includes("public/ink-json")) {
+        write(".gitignore", `${ignore.trimEnd()}${ignore.trimEnd() ? "\n" : ""}public/ink-json\n`);
+    }
+}
+
+export function verifyInk(rootFolder: string) {
+    const includes = (file: string, value: string) => {
+        if (!fs.readFileSync(path.join(rootFolder, file), "utf-8").includes(value)) {
+            throw new Error(`could not configure Ink in ${file}`);
+        }
+    };
+    includes("vite.config.ts", "vitePluginInk(");
+    includes("src/routes/__root.tsx", INK_LISTENER_CALL);
+    for (const file of [INK_HASHTAGS, INK_EXAMPLE]) {
+        if (!fs.statSync(path.join(rootFolder, file)).isFile()) throw new Error(`could not add ${file}`);
+    }
+}
 const ASEPRITE_IMPORT = `import { aseprite } from "${ASEPRITE_DEPENDENCY}";`;
 
 /**
@@ -110,12 +217,18 @@ export function installAseprite(rootFolder: string, { required = false } = {}) {
 export function installPlugins({
     rootFolder,
     plugins,
+    autoInstallAseprite = true,
 }: {
     rootFolder: string;
     plugins: PluginEnum[];
+    autoInstallAseprite?: boolean;
 }) {
-    installAseprite(rootFolder, { required: plugins.includes(PluginEnum.Aseprite) });
+    const addAseprite = plugins.includes(PluginEnum.Aseprite);
+    if (addAseprite || autoInstallAseprite) installAseprite(rootFolder, { required: addAseprite });
     if (plugins.length === 0) return;
+    const addInk = plugins.includes(PluginEnum.Ink);
+    if (addInk) installInk(rootFolder);
+    let inkHandlerPlugins = plugins;
 
     // package.json: add dependencies (no install)
     const pkgPath = path.join(rootFolder, "package.json");
@@ -126,6 +239,12 @@ export function installPlugins({
             if (plugin === PluginEnum.Aseprite) continue;
             const dependency = PLUGINS[plugin].dependency;
             if (!pkg.devDependencies?.[dependency]) deps[dependency] ??= "latest";
+        }
+        if (addInk) {
+            inkHandlerPlugins = [PluginEnum.Spine2D, PluginEnum.Live2D].filter((plugin) => {
+                const { dependency } = PLUGINS[plugin];
+                return deps[dependency] || pkg.devDependencies?.[dependency];
+            });
         }
         pkg.dependencies = Object.fromEntries(
             Object.entries(deps).sort(([a], [b]) => a.localeCompare(b)),
@@ -171,12 +290,12 @@ export function installPlugins({
     }
 
     // hashtag-commands.ts (ink templates only)
-    const hashtagPath = path.join(rootFolder, "src/content/ink/hashtag-commands.ts");
+    const hashtagPath = path.join(rootFolder, INK_HASHTAGS);
     if (fs.existsSync(hashtagPath)) {
         let content = fs.readFileSync(hashtagPath, "utf-8");
-        for (const plugin of plugins) {
-            if (plugin === PluginEnum.QuestSystem || plugin === PluginEnum.Aseprite) continue;
+        for (const plugin of inkHandlerPlugins) {
             const { hashtagImport, hashtagCall } = PLUGINS[plugin];
+            if (!hashtagImport || !hashtagCall) continue;
             content = insertAfterImports(content, [hashtagImport]);
             if (!content.includes(hashtagCall)) {
                 content = `${content.replace(/\s*$/, "")}\n\n${hashtagCall}\n`;

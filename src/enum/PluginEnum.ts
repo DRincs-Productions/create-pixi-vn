@@ -3,5 +3,6 @@ enum PluginEnum {
     Spine2D,
     QuestSystem,
     Aseprite,
+    Ink,
 }
 export default PluginEnum;
