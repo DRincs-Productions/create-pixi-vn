@@ -48,6 +48,28 @@ describe("getMatchingSkills", () => {
         assert.deepEqual(names, ["pixi-vn", "pixi-vn-ink", "pixi-vn-spine", "pixi-vn-spine-ink", ...GENERAL, ...GAMEDEV]);
     });
 
+    it("adds the Rigby2D skills before Spine and Live2D", () => {
+        const skills = getMatchingSkills({
+            "@drincs/pixi-vn": "latest",
+            "@drincs/pixi-vn-ink": "latest",
+            "@drincs/pixi-vn-rigby2d": "latest",
+            "@drincs/pixi-vn-spine": "latest",
+            "@drincs/pixi-vn-live2d": "latest",
+        });
+        assert.deepEqual(skills.map((s) => s.name), [
+            "pixi-vn", "pixi-vn-ink",
+            "pixi-vn-rigby2d", "pixi-vn-rigby2d-ink",
+            "pixi-vn-spine", "pixi-vn-spine-ink",
+            "pixi-vn-live2d", "pixi-vn-live2d-ink",
+            ...GENERAL, ...GAMEDEV,
+        ]);
+        const rigby = skills.find((s) => s.name === "pixi-vn-rigby2d");
+        assert.equal(rigby.repository, "DRincs-Productions/pixi-vn-rigby2d@latest");
+        assert.deepEqual(rigby.skills, ["pixi-vn-rigby2d"]);
+        assert.ok(!getMatchingSkills({ "@drincs/pixi-vn": "latest", "@drincs/pixi-vn-rigby2d": "latest" })
+            .some((s) => s.name === "pixi-vn-rigby2d-ink"));
+    });
+
     it("installs only the selected skill from multi-skill repositories", () => {
         const skills = Object.fromEntries(
             getMatchingSkills({ "@drincs/pixi-vn": "latest", react: "latest" }).map((s) => [s.name, s]),

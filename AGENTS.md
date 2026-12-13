@@ -36,7 +36,7 @@ Every plugin selectable in the final creation prompt must also be installable on
 npm create pixi-vn@latest add <plugin-id>... [--dir <project>]
 ```
 
-Plugin ids are registered in `PLUGIN_IDS` in `src/steps/addPlugins.ts` (currently `quest-system`, `spine2d`, `live2d`). Whenever a plugin is added, register its id there, list it in the `help` text in `src/i18n.ts`, and add tests for the command in `test/installPlugins.test.mjs`.
+Plugin ids are registered in `PLUGIN_IDS` in `src/steps/addPlugins.ts` (currently `quest-system`, `rigby2d`, `spine2d`, `live2d`, `aseprite`, `ink`). Whenever a plugin is added, register its id there, list it in the `help` text in `src/i18n.ts`, and add tests for the command in `test/installPlugins.test.mjs`.
 
 `add` first dry-runs the change on a temporary copy and verifies it; only if that succeeds does it modify the project. During the real run, files are saved as `.back` and removed at the end (restored on failure). New plugins must keep `installPlugins`/`verify` consistent so the dry run can detect templates they cannot be applied to.
 

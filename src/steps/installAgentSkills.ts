@@ -52,6 +52,20 @@ const skillPackages: SkillPackage[] = [
         name: "nqtr",
     },
     {
+        dependencies: ["@drincs/pixi-vn-rigby2d"],
+        repository: "DRincs-Productions/pixi-vn-rigby2d@latest",
+        label: "Pixi’VN Rigby2D",
+        name: "pixi-vn-rigby2d",
+        skills: ["pixi-vn-rigby2d"],
+    },
+    {
+        dependencies: ["@drincs/pixi-vn-rigby2d", "@drincs/pixi-vn-ink"],
+        repository: "DRincs-Productions/pixi-vn-rigby2d@latest",
+        label: "Pixi’VN Rigby2D Ink",
+        name: "pixi-vn-rigby2d-ink",
+        skills: ["pixi-vn-rigby2d-ink"],
+    },
+    {
         dependencies: ["@drincs/pixi-vn-spine"],
         repository: "DRincs-Productions/pixi-vn-spine@latest",
         label: "Pixiâ€™VN Spine",

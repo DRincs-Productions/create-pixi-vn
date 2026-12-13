@@ -4,5 +4,6 @@ enum PluginEnum {
     QuestSystem,
     Aseprite,
     Ink,
+    Rigby2D,
 }
 export default PluginEnum;

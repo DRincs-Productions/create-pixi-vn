@@ -8,6 +8,7 @@ import installPlugins, { PLUGINS, verifyInk } from "./installPlugins";
 /** Ids accepted by `create-pixi-vn add <plugin>`. Every new plugin needs one. */
 export const PLUGIN_IDS: Record<string, PluginEnum> = {
     "quest-system": PluginEnum.QuestSystem,
+    rigby2d: PluginEnum.Rigby2D,
     spine2d: PluginEnum.Spine2D,
     live2d: PluginEnum.Live2D,
     aseprite: PluginEnum.Aseprite,
@@ -41,8 +42,11 @@ function verify(rootFolder: string, plugins: PluginEnum[]) {
     const vite = fs.existsSync(vitePath) ? fs.readFileSync(vitePath, "utf-8") : undefined;
     for (const plugin of plugins) {
         const cfg = PLUGINS[plugin];
-        const hasDep = pkg.dependencies?.[cfg.dependency] || pkg.devDependencies?.[cfg.dependency];
-        if (!hasDep) throw new Error(`could not add ${cfg.dependency} to package.json`);
+        for (const dependency of [cfg.dependency, ...(cfg.extraDependencies ?? [])]) {
+            if (!pkg.dependencies?.[dependency] && !pkg.devDependencies?.[dependency]) {
+                throw new Error(`could not add ${dependency} to package.json`);
+            }
+        }
         if (plugin === PluginEnum.Ink) {
             verifyInk(rootFolder);
             continue;

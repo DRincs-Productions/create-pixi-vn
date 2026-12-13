@@ -5,6 +5,10 @@ import installQuestSystem from "./installQuestSystem";
 
 type PluginConfig = {
     dependency: string;
+    /** Peer dependencies the project must install next to `dependency`. */
+    extraDependencies?: string[];
+    /** Dependencies needed only by the Ink entry point, added when the project uses Ink. */
+    inkDependencies?: string[];
     mainImports: string[];
     hashtagImport: string;
     hashtagCall: string;
@@ -33,6 +37,15 @@ export const PLUGINS: Record<PluginEnum, PluginConfig> = {
         hashtagImport: `import { createSpineHandler } from "@drincs/pixi-vn-spine/ink";`,
         hashtagCall: "createSpineHandler();",
         manualChunk: `if (id.includes("@drincs/pixi-vn-spine")) return "spine";`,
+    },
+    [PluginEnum.Rigby2D]: {
+        dependency: "@drincs/pixi-vn-rigby2d",
+        extraDependencies: ["@rigby2d/pixi-js"],
+        inkDependencies: ["zod"],
+        mainImports: [`import "@drincs/pixi-vn-rigby2d";`],
+        hashtagImport: `import { createRigbyHandler } from "@drincs/pixi-vn-rigby2d/ink";`,
+        hashtagCall: "createRigbyHandler();",
+        manualChunk: `if (id.includes("@drincs/pixi-vn-rigby2d") || id.includes("@rigby2d/")) return "rigby2d";`,
     },
     // Build-time AssetPack plugin: handled by `installAseprite`, no main/vite/ink changes.
     [PluginEnum.Aseprite]: {
@@ -71,6 +84,9 @@ function insertAfterImports(content: string, imports: string[], statements: stri
     lines.splice(last + 1, 0, ...toInsert);
     return lines.join("\n");
 }
+
+/** Plugins with Ink hashtag commands, in the order their handlers are registered. */
+const INK_HANDLER_PLUGINS = [PluginEnum.Rigby2D, PluginEnum.Spine2D, PluginEnum.Live2D];
 
 const ASEPRITE_DEPENDENCY = "@drincs/assetpack-plugin-aseprite";
 const INK_LISTENER_IMPORT = 'import { setupInkHmrListener } from "@drincs/pixi-vn-ink/vite-listener";';
@@ -235,13 +251,21 @@ export function installPlugins({
     if (fs.existsSync(pkgPath)) {
         const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8"));
         const deps: Record<string, string> = pkg.dependencies ?? {};
+        const hasInk = addInk || deps[PLUGINS[PluginEnum.Ink].dependency] || pkg.devDependencies?.[PLUGINS[PluginEnum.Ink].dependency];
+        const addDependency = (dependency: string) => {
+            if (!pkg.devDependencies?.[dependency]) deps[dependency] ??= "latest";
+        };
         for (const plugin of plugins) {
             if (plugin === PluginEnum.Aseprite) continue;
-            const dependency = PLUGINS[plugin].dependency;
-            if (!pkg.devDependencies?.[dependency]) deps[dependency] ??= "latest";
+            const { dependency, extraDependencies = [], inkDependencies = [] } = PLUGINS[plugin];
+            for (const dep of [dependency, ...extraDependencies, ...(hasInk ? inkDependencies : [])]) addDependency(dep);
         }
         if (addInk) {
-            inkHandlerPlugins = [PluginEnum.Spine2D, PluginEnum.Live2D].filter((plugin) => {
+            for (const plugin of INK_HANDLER_PLUGINS) {
+                const { dependency, inkDependencies = [] } = PLUGINS[plugin];
+                if (deps[dependency] || pkg.devDependencies?.[dependency]) inkDependencies.forEach(addDependency);
+            }
+            inkHandlerPlugins = INK_HANDLER_PLUGINS.filter((plugin) => {
                 const { dependency } = PLUGINS[plugin];
                 return deps[dependency] || pkg.devDependencies?.[dependency];
             });

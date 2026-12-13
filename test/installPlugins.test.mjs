@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, it } from "node:test";
+import { existsSync } from "node:fs";
 import installPlugins from "../dist/steps/installPlugins.mjs";
 
 const tempDirs = [];
@@ -84,6 +85,70 @@ describe("installPlugins", () => {
         assert.equal(pkg.dependencies["@drincs/pixi-vn-spine"], "latest");
     });
 
+    it("adds Rigby2D with its peer dependency and Ink handler to a React Ink project", () => {
+        const root = createProject({
+            "package.json": JSON.stringify({ dependencies: { "@drincs/pixi-vn-ink": "latest" } }),
+            "src/main.tsx": 'import "./style.css";\nimport { Game } from "@drincs/pixi-vn";\n',
+            "vite.config.ts": 'manualChunks(id) {\n            if (id.includes("pixi.js")) return "pixi";\n        }',
+            "src/content/ink/hashtag-commands.ts": 'import { HashtagCommands } from "@drincs/pixi-vn-ink";\n',
+        });
+
+        installPlugins({ rootFolder: root, plugins: [5] });
+
+        const pkg = JSON.parse(readProjectFile(root, "package.json"));
+        assert.equal(pkg.dependencies["@drincs/pixi-vn-rigby2d"], "latest");
+        assert.equal(pkg.dependencies["@rigby2d/pixi-js"], "latest");
+        assert.equal(pkg.dependencies.zod, "latest");
+        assert.match(readProjectFile(root, "src/main.tsx"), /import "@drincs\/pixi-vn-rigby2d";/);
+        assert.match(
+            readProjectFile(root, "vite.config.ts"),
+            /if \(id\.includes\("@drincs\/pixi-vn-rigby2d"\) \|\| id\.includes\("@rigby2d\/"\)\) return "rigby2d";\s+if \(id\.includes\("pixi\.js"\)\)/,
+        );
+        const ink = readProjectFile(root, "src/content/ink/hashtag-commands.ts");
+        assert.match(ink, /import \{ createRigbyHandler \} from "@drincs\/pixi-vn-rigby2d\/ink";/);
+        assert.match(ink, /createRigbyHandler\(\);/);
+    });
+
+    it("adds Rigby2D to a non-Ink project without zod and keeps existing versions", () => {
+        const root = createProject({
+            "package.json": JSON.stringify({ dependencies: { "@rigby2d/pixi-js": "^0.6.2" } }),
+            "src/main.ts": 'import { Game } from "@drincs/pixi-vn";\n',
+            "vite.config.ts": 'manualChunks(id) {\n            if (id.includes("pixi.js")) return "pixi";\n        }',
+        });
+
+        installPlugins({ rootFolder: root, plugins: [5] });
+
+        const pkg = JSON.parse(readProjectFile(root, "package.json"));
+        assert.equal(pkg.dependencies["@drincs/pixi-vn-rigby2d"], "latest");
+        assert.equal(pkg.dependencies["@rigby2d/pixi-js"], "^0.6.2");
+        assert.ok(!pkg.dependencies.zod);
+        assert.match(readProjectFile(root, "src/main.ts"), /import "@drincs\/pixi-vn-rigby2d";/);
+        assert.ok(!existsSync(path.join(root, "src/content/ink/hashtag-commands.ts")));
+    });
+
+    it("installs Rigby2D with Spine and Live2D and is safe to run again", () => {
+        const root = createProject({
+            "package.json": JSON.stringify({ dependencies: { "@drincs/pixi-vn-ink": "latest" } }),
+            "src/main.tsx": 'import { Game } from "@drincs/pixi-vn";\n',
+            "vite.config.ts": 'manualChunks(id) {\n            if (id.includes("pixi.js")) return "pixi";\n        }',
+            "src/content/ink/hashtag-commands.ts": 'import { HashtagCommands } from "@drincs/pixi-vn-ink";\n',
+        });
+
+        installPlugins({ rootFolder: root, plugins: [5, 1, 0] });
+        const files = ["package.json", "src/main.tsx", "vite.config.ts", "src/content/ink/hashtag-commands.ts"];
+        const firstRun = files.map((file) => readProjectFile(root, file));
+        installPlugins({ rootFolder: root, plugins: [5, 1, 0] });
+
+        assert.deepEqual(files.map((file) => readProjectFile(root, file)), firstRun);
+        const pkg = JSON.parse(readProjectFile(root, "package.json"));
+        for (const dep of ["@drincs/pixi-vn-rigby2d", "@rigby2d/pixi-js", "@drincs/pixi-vn-spine", "@drincs/pixi-vn-live2d"]) {
+            assert.equal(pkg.dependencies[dep], "latest");
+        }
+        const ink = readProjectFile(root, "src/content/ink/hashtag-commands.ts");
+        assert.match(ink, /createRigbyHandler\(\);\s+createSpineHandler\(\);\s+createLive2DHandler\(\);/);
+        assert.equal(ink.match(/createRigbyHandler\(\);/g).length, 1);
+    });
+
     it("leaves the project untouched when no plugin is selected", () => {
         const root = createProject({ "package.json": '{"dependencies":{"zod":"^4.0.0"}}' });
         const before = readProjectFile(root, "package.json");
@@ -95,7 +160,6 @@ describe("installPlugins", () => {
 });
 
 import addPlugins, { PLUGIN_IDS } from "../dist/steps/addPlugins.mjs";
-import { existsSync } from "node:fs";
 
 describe("addPlugins (create-pixi-vn add)", () => {
     const files = () => ({
@@ -105,7 +169,7 @@ describe("addPlugins (create-pixi-vn add)", () => {
     });
 
     it("exposes a command id for every plugin", () => {
-        assert.deepEqual(Object.keys(PLUGIN_IDS).sort(), ["aseprite", "ink", "live2d", "quest-system", "spine2d"]);
+        assert.deepEqual(Object.keys(PLUGIN_IDS).sort(), ["aseprite", "ink", "live2d", "quest-system", "rigby2d", "spine2d"]);
     });
 
     it("adds Ink and Spine to a React template while preserving TypeScript narration", () => {
@@ -143,6 +207,36 @@ describe("addPlugins (create-pixi-vn add)", () => {
         const before = checked.map((file) => readProjectFile(root, file));
         addPlugins({ rootFolder: root, plugins: [PLUGIN_IDS.ink] });
         assert.deepEqual(checked.map((file) => readProjectFile(root, file)), before);
+    });
+
+    it("adds Rigby2D and Ink to a React template with the Rigby handler before Spine", () => {
+        const template = path.resolve("templates/react/visual-novel");
+        const copied = [
+            "package.json", "vite.config.ts", "src/main.tsx", "src/routes/__root.tsx",
+            "src/content/index.ts", "src/lib/i18n.ts", ".gitignore", ".assetpack.ts",
+        ];
+        const root = createProject(Object.fromEntries(copied.map((file) => [file, readProjectFile(template, file)])));
+        addPlugins({ rootFolder: root, plugins: [PLUGIN_IDS.spine2d, PLUGIN_IDS.rigby2d, PLUGIN_IDS.ink] });
+        const pkg = JSON.parse(readProjectFile(root, "package.json"));
+        for (const dep of ["@drincs/pixi-vn-ink", "@drincs/pixi-vn-rigby2d", "@rigby2d/pixi-js", "@drincs/pixi-vn-spine"]) {
+            assert.ok(pkg.dependencies[dep], dep);
+        }
+        assert.ok(pkg.dependencies.zod);
+        const main = readProjectFile(root, "src/main.tsx");
+        assert.match(main, /import "@drincs\/pixi-vn-rigby2d";/);
+        const handlers = readProjectFile(root, "src/content/ink/hashtag-commands.ts");
+        assert.match(handlers, /addBaseHashtagCommands\([^)]*\);\s+createRigbyHandler\(\);\s+createSpineHandler\(\);/);
+    });
+
+    it("adds Rigby2D through the add command and removes .back files", () => {
+        const root = createProject(files());
+        addPlugins({ rootFolder: root, plugins: [PLUGIN_IDS.rigby2d] });
+        const pkg = JSON.parse(readProjectFile(root, "package.json"));
+        assert.equal(pkg.dependencies["@drincs/pixi-vn-rigby2d"], "latest");
+        assert.equal(pkg.dependencies["@rigby2d/pixi-js"], "latest");
+        assert.match(readProjectFile(root, "src/main.ts"), /import "@drincs\/pixi-vn-rigby2d";/);
+        assert.match(readProjectFile(root, "vite.config.ts"), /return "rigby2d";/);
+        assert.ok(!existsSync(path.join(root, "package.json.back")));
     });
 
     it("rejects Ink on unsupported projects without writing changes", () => {

@@ -170,6 +170,11 @@ export default async function gameTypeQuestions({ packageName }: { packageName: 
                 ...(gameType !== GameTypesEnum.InteractiveFiction
                     ? [
                           {
+                              label: t("pluginRigby2D"),
+                              value: PluginEnum.Rigby2D,
+                              hint: t("pluginRigby2DHint"),
+                          },
+                          {
                               label: t("pluginLive2D"),
                               value: PluginEnum.Live2D,
                               hint: t("pluginLive2DHint"),
