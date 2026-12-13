@@ -16,6 +16,7 @@ import installAgentSkills from "./steps/installAgentSkills";
 import { asciiArtLog } from "./utils/easter-egg";
 import { isRovesProject, readProjectDependencies } from "./utils/roves";
 import { LOCK_FILES } from "./utils/pkg-utility";
+import { writeProjectConfig } from "./utils/projectConfig";
 import { detectPackageManager } from "./utils/package-manager";
 import t from "./i18n";
 
@@ -72,7 +73,7 @@ async function init() {
             return;
         }
 
-        const { rootFolder, fileToOpen, canReplaceUI } = await selectTemplate();
+        const { rootFolder, fileToOpen, canReplaceUI, projectConfig } = await selectTemplate();
 
         for (const lockName of LOCK_FILES) {
             const lockFile = path.join(rootFolder, lockName);
@@ -154,6 +155,11 @@ async function init() {
             } catch {
                 log.warn(t("uiStyleFailed", { command: `npx ${shadcnArgs.join(" ")}` }));
             }
+        }
+
+        // Like shadcn/ui's components.json: what was chosen, written before the first commit.
+        if (projectConfig) {
+            writeProjectConfig(rootFolder, projectConfig);
         }
 
         await gitInit({ rootFolder });

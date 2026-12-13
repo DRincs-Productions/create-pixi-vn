@@ -43,6 +43,8 @@ npm create pixi-vn@latest add <plugin>...
 
 After adding plugins, you are asked whether to install the AI skills of the packages in your project (the same prompt shown when a project is created), so that plugins such as Rigby2D, Spine 2D or Live2D come with their skills.
 
+React projects also get a `game-project.json` file at the end of the creation, with what you chose: template, game type, narrative language, engine and plugins. shadcn/ui settings are not repeated there, they stay in `components.json`. When the file exists, `add` updates it with the new plugins.
+
 The command first tries the change on a temporary copy of the project: if it cannot be applied without errors, your project is left untouched. While it runs, modified files are backed up as `.back` files, which are removed at the end. It updates `package.json` and the template files but does not install the packages, so run your package manager's `install` afterwards.
 
 ## Prerequisites

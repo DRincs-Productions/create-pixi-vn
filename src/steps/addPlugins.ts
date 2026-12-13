@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import PluginEnum from "../enum/PluginEnum";
 import { LOCK_FILES } from "../utils/pkg-utility";
+import { updateProjectConfig } from "../utils/projectConfig";
 import installPlugins, { PLUGINS, verifyInk } from "./installPlugins";
 
 /** Ids accepted by `create-pixi-vn add <plugin>`. Every new plugin needs one. */
@@ -14,6 +15,18 @@ export const PLUGIN_IDS: Record<string, PluginEnum> = {
     aseprite: PluginEnum.Aseprite,
     ink: PluginEnum.Ink,
 };
+
+/** The `create-pixi-vn add` ids of `plugins`, in the order of {@link PLUGIN_IDS}. */
+export function pluginIdsOf(plugins: PluginEnum[]): string[] {
+    return Object.entries(PLUGIN_IDS)
+        .filter(([, plugin]) => plugins.includes(plugin))
+        .map(([id]) => id);
+}
+
+/** Records the plugins in `game-project.json`, when the project has one. */
+function recordPlugins(rootFolder: string, plugins: PluginEnum[]) {
+    updateProjectConfig(rootFolder, { plugins: pluginIdsOf(plugins), order: Object.keys(PLUGIN_IDS) });
+}
 
 const IGNORED = new Set([
     "node_modules", ".git", "dist", "target", ".back",
@@ -85,6 +98,7 @@ export function addPlugins({ rootFolder, plugins }: { rootFolder: string; plugin
             filter: (src) => !IGNORED.has(path.basename(src)),
         });
         installPlugins({ rootFolder: tmp, plugins, autoInstallAseprite: false });
+        recordPlugins(tmp, plugins);
         verify(tmp, plugins);
     } finally {
         fs.rmSync(tmp, { recursive: true, force: true });
@@ -99,6 +113,7 @@ export function addPlugins({ rootFolder, plugins }: { rootFolder: string; plugin
     }
     try {
         installPlugins({ rootFolder, plugins, autoInstallAseprite: false });
+        recordPlugins(rootFolder, plugins);
         verify(rootFolder, plugins);
     } catch (error) {
         for (const file of listFiles(rootFolder)) {

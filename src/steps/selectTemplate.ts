@@ -7,7 +7,11 @@ import UIFrameworkEnum from "../enum/UIFrameworkEnum";
 import EngineEnum from "../enum/EngineEnum";
 import gameTypeQuestions from "../questions/gameTypeQuestions";
 import projectInfoQuestions from "../questions/projectInfoQuestions";
-import installPlugins from "./installPlugins";
+import { createProjectConfig, type ProjectConfig } from "../utils/projectConfig";
+import { readProjectDependencies } from "../utils/roves";
+import { pluginIdsOf } from "./addPlugins";
+import installPlugins, { PLUGINS } from "./installPlugins";
+import PluginEnum from "../enum/PluginEnum";
 import creatingProject from "./creatingProject";
 import t from "../i18n";
 
@@ -17,6 +21,8 @@ export default async function selectTemplate(): Promise<{
     rootFolder: string;
     fileToOpen?: string;
     canReplaceUI: boolean;
+    /** The content of `game-project.json` (React templates only). */
+    projectConfig?: ProjectConfig;
 }> {
     let fileToOpen: string | undefined = undefined;
 
@@ -166,6 +172,17 @@ export default async function selectTemplate(): Promise<{
     });
 
     installPlugins({ rootFolder, plugins });
+    // Aseprite is added automatically when the template uses AssetPack.
+    const installed = [...plugins];
+    if (readProjectDependencies(rootFolder)?.[PLUGINS[PluginEnum.Aseprite].dependency]) installed.push(PluginEnum.Aseprite);
+    const projectConfig = createProjectConfig({
+        template,
+        gameType,
+        UIFramework,
+        narrativeLanguage,
+        engine,
+        plugins: pluginIdsOf(installed),
+    });
 
     const canReplaceUI = GAME_TYPES.find((f) => f.type === gameType)?.canReplaceUI ?? false;
 
@@ -173,5 +190,6 @@ export default async function selectTemplate(): Promise<{
         rootFolder,
         fileToOpen,
         canReplaceUI,
+        projectConfig,
     };
 }

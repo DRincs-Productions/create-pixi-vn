@@ -40,6 +40,10 @@ Plugin ids are registered in `PLUGIN_IDS` in `src/steps/addPlugins.ts` (currentl
 
 `add` first dry-runs the change on a temporary copy and verifies it; only if that succeeds does it modify the project. During the real run, files are saved as `.back` and removed at the end (restored on failure). New plugins must keep `installPlugins`/`verify` consistent so the dry run can detect templates they cannot be applied to.
 
+## Project config file
+
+React templates get a `game-project.json` at the end of the creation (`src/utils/projectConfig.ts`), with the choices made: template, game type, narrative language, engine and plugin ids. It does not repeat the shadcn/ui settings, which live in `components.json`. `add` updates it only when it exists, inside the same dry run and `.back` transaction as the plugins. When a new choice is added to the creation flow, record it there too and cover it in `test/projectConfig.test.mjs`.
+
 ## Plugin AI skills
 
 Every plugin that has an associated AI skill must have its entry in `skillPackages` in `src/steps/installAgentSkills.ts` (and the `-ink` variant when it exists). After `add <plugin-id>...` the `add` command calls `installAgentSkills`, the same prompt shown at project creation: it asks whether to install the skills of every package in the project, plugins included. Keep this logic when adding or changing plugins, and cover the new skill entry with tests when possible.
