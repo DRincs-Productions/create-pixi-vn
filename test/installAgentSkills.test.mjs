@@ -30,13 +30,15 @@ describe("getMatchingSkills", () => {
         assert.equal(roves.skills, undefined);
     });
 
-    it("skips the Roves skills in a Tauri project", () => {
+    it("adds the Roves skills whenever @drincs/roves-api is installed", () => {
         const names = getMatchingSkills({
             "@drincs/pixi-vn": "latest",
             "@drincs/roves-api": "latest",
             "@tauri-apps/api": "latest",
         }).map((s) => s.name);
-        assert.ok(!names.includes("roves"));
+        assert.ok(names.includes("roves"));
+        assert.ok(!getMatchingSkills({ "@drincs/pixi-vn": "latest", "@tauri-apps/api": "latest" })
+            .map((s) => s.name).includes("roves"));
     });
 
     it("keeps plugin skills before the general ones", () => {

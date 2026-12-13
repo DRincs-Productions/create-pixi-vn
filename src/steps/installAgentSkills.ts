@@ -3,7 +3,7 @@ import { execa } from "execa";
 import fs from "node:fs";
 import path from "node:path";
 import t from "../i18n";
-import { ROVES_DEPENDENCIES, TAURI_DEPENDENCIES } from "../utils/roves";
+import { ROVES_DEPENDENCIES } from "../utils/roves";
 
 type AgentTarget =
     | "codex"
@@ -94,9 +94,8 @@ const skillPackages: SkillPackage[] = [
         skills: ["pixi-vn-live2d-ink"],
     },
     {
-        // Roves projects: the Tauri templates also ship @drincs/roves-api, so exclude them.
+        // Every project with @drincs/roves-api.
         dependencies: ROVES_DEPENDENCIES,
-        excludedDependencies: TAURI_DEPENDENCIES,
         repository: "DRincs-Productions/roves@latest",
         label: "Roves",
         name: "roves",
