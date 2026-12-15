@@ -71,6 +71,17 @@ function verify(rootFolder: string, plugins: PluginEnum[]) {
             }
             continue;
         }
+        if (plugin === PluginEnum.Spine2D || plugin === PluginEnum.Rigby2D) {
+            // skeleton-converter is applied only when the project builds assets with AssetPack
+            const cfgPath = path.join(rootFolder, ".assetpack.ts");
+            const hasAssetpack = !!(pkg.dependencies?.["@assetpack/core"] || pkg.devDependencies?.["@assetpack/core"]);
+            if (hasAssetpack && fs.existsSync(cfgPath)) {
+                if (!pkg.dependencies?.["skeleton-converter"] && !pkg.devDependencies?.["skeleton-converter"]) {
+                    throw new Error("could not add skeleton-converter to package.json");
+                }
+                if (!fs.readFileSync(cfgPath, "utf-8").includes("skeleton(")) throw new Error("could not update .assetpack.ts");
+            }
+        }
         for (const line of cfg.mainImports) {
             if (!mainContent.includes(line)) throw new Error(`could not update ${path.basename(main)}`);
         }

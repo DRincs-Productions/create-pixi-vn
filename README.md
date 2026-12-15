@@ -39,7 +39,9 @@ npm create pixi-vn@latest add <plugin>...
 | Spine 2D | Lets you show and animate [Spine 2D](https://esotericsoftware.com/) skeletal animations for characters and objects (`@drincs/pixi-vn-spine`). | `npm create pixi-vn@latest add spine2d` |
 | Ink | Adds Ink to an existing React template, with an example knot in `ink/ink-example.ink` that TypeScript can call as `narration.call("ink_example", props)`. | `npm create pixi-vn@latest add ink` |
 | Live2D | Lets you show and animate [Live2D](https://www.live2d.com/) models for characters (`@drincs/pixi-vn-live2d`). | `npm create pixi-vn@latest add live2d` |
-| Aseprite | Converts `.aseprite`, `.ase` and `.pxo` files into assets usable directly by `AnimatedSprite`, as an [AssetPack](https://pixijs.io/assetpack/) plugin (`@drincs/assetpack-plugin-aseprite`). | `npm create pixi-vn@latest add aseprite` |
+| Aseprite | Converts `.aseprite`, `.ase` and `.pxo` files into assets usable directly by `AnimatedSprite`, as an [AssetPack](https://pixijs.io/assetpack/) plugin (`aseprite-converter`). | `npm create pixi-vn@latest add aseprite` |
+
+Rigby2D and Spine 2D also install and configure [`skeleton-converter`](https://www.npmjs.com/package/skeleton-converter) as an AssetPack plugin (when the project uses AssetPack), which converts DragonBones and Spriter files into the skeleton JSON and atlas they load. `.ase` and `.aseprite` files are left to the Aseprite plugin.
 
 After adding plugins, you are asked whether to install the AI skills of the packages in your project (the same prompt shown when a project is created), so that plugins such as Rigby2D, Spine 2D or Live2D come with their skills.
 

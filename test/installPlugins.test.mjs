@@ -187,8 +187,11 @@ describe("addPlugins (create-pixi-vn add)", () => {
         }
         assert.ok(!pkg.dependencies.zod);
         assert.ok(!pkg.dependencies["@drincs/pixi-vn-json"]);
-        assert.ok(!pkg.devDependencies["@drincs/assetpack-plugin-aseprite"]);
-        assert.equal(readProjectFile(root, ".assetpack.ts"), originals[".assetpack.ts"]);
+        assert.ok(!pkg.devDependencies["aseprite-converter"]);
+        const assetpack = readProjectFile(root, ".assetpack.ts");
+        assert.match(assetpack, /pipes: \[\n        skeleton\(\{ sources: \["dragonbones", "spriter"\] \}\),\n        \.\.\.pixiPipes/);
+        assert.ok(!assetpack.includes("aseprite("));
+        assert.equal(pkg.devDependencies["skeleton-converter"], "latest");
         assert.match(readProjectFile(root, "src/main.tsx"), /import "@drincs\/pixi-vn-spine"/);
         assert.match(readProjectFile(root, "vite.config.ts"), /vitePluginInk\(\{\s+animatorKit: true,[\s\S]*inkJsonOutputPattern:/);
         assert.match(readProjectFile(root, "src/routes/__root.tsx"), /await setupPixivnViteData\(\);\s+await setupInkHmrListener\(\);/);
@@ -293,11 +296,11 @@ describe("addPlugins (create-pixi-vn add)", () => {
         installPlugins({ rootFolder: withCore, plugins: [] });
         installPlugins({ rootFolder: withCore, plugins: [] });
         const updated = readProjectFile(withCore, ".assetpack.ts");
-        assert.match(updated, /import \{ aseprite \} from "@drincs\/assetpack-plugin-aseprite";/);
+        assert.match(updated, /import \{ aseprite \} from "aseprite-converter\/assetpack";/);
         assert.equal(updated.match(/aseprite\(\)/g).length, 1);
         assert.match(updated, /pipes: \[\n        aseprite\(\),\n        \.\.\.pixiPipes\(\)/);
         const pkg = JSON.parse(readProjectFile(withCore, "package.json"));
-        assert.equal(pkg.devDependencies["@drincs/assetpack-plugin-aseprite"], "latest");
+        assert.equal(pkg.devDependencies["aseprite-converter"], "latest");
 
         const withoutCore = createProject({
             "package.json": JSON.stringify({ dependencies: {} }),
@@ -306,6 +309,48 @@ describe("addPlugins (create-pixi-vn add)", () => {
         installPlugins({ rootFolder: withoutCore, plugins: [] });
         assert.equal(readProjectFile(withoutCore, ".assetpack.ts"), config);
         assert.equal(readProjectFile(withoutCore, "package.json").includes("aseprite"), false);
+    });
+
+    it("migrates the deprecated Aseprite plugin to aseprite-converter", () => {
+        const root = createProject({
+            "package.json": JSON.stringify({ devDependencies: { "@assetpack/core": "^1.7.0", "@drincs/assetpack-plugin-aseprite": "latest" } }),
+            ".assetpack.ts": 'import { aseprite } from "@drincs/assetpack-plugin-aseprite";\nexport default { pipes: [aseprite(), ...pixiPipes()] };\n',
+        });
+        installPlugins({ rootFolder: root, plugins: [] });
+        const cfg = readProjectFile(root, ".assetpack.ts");
+        assert.match(cfg, /from "aseprite-converter\/assetpack"/);
+        assert.equal(cfg.includes("assetpack-plugin-aseprite"), false);
+        assert.equal(cfg.match(/aseprite\(\)/g).length, 1);
+        const pkg = JSON.parse(readProjectFile(root, "package.json"));
+        assert.equal(pkg.devDependencies["aseprite-converter"], "latest");
+        assert.equal(pkg.devDependencies["@drincs/assetpack-plugin-aseprite"], undefined);
+    });
+
+    it("adds skeleton-converter with Spine or Rigby2D, leaving .ase/.aseprite to aseprite()", () => {
+        const config = 'import { pixiPipes } from "@assetpack/core/pixi";\n\nexport default {\n    pipes: [\n        ...pixiPipes(),\n    ],\n};\n';
+        for (const plugin of [1, 5]) {
+            const root = createProject({
+                "package.json": JSON.stringify({ devDependencies: { "@assetpack/core": "^1.7.0" } }),
+                ".assetpack.ts": config,
+            });
+            installPlugins({ rootFolder: root, plugins: [plugin] });
+            installPlugins({ rootFolder: root, plugins: [plugin] });
+            const cfg = readProjectFile(root, ".assetpack.ts");
+            assert.match(cfg, /import \{ skeleton \} from "skeleton-converter\/assetpack";/);
+            assert.equal(cfg.match(/skeleton\(/g).length, 1);
+            assert.match(cfg, /skeleton\(\{ sources: \["dragonbones", "spriter"\] \}\)/);
+            assert.equal(cfg.match(/aseprite\(\)/g).length, 1);
+            assert.equal(JSON.parse(readProjectFile(root, "package.json")).devDependencies["skeleton-converter"], "latest");
+        }
+        // no AssetPack: nothing to configure
+        const plain = createProject({ "package.json": JSON.stringify({ dependencies: {} }), ".assetpack.ts": config });
+        installPlugins({ rootFolder: plain, plugins: [1] });
+        assert.equal(readProjectFile(plain, ".assetpack.ts"), config);
+        assert.equal(readProjectFile(plain, "package.json").includes("skeleton-converter"), false);
+        // other plugins don't add it
+        const live = createProject({ "package.json": JSON.stringify({ devDependencies: { "@assetpack/core": "^1" } }), ".assetpack.ts": config });
+        installPlugins({ rootFolder: live, plugins: [0] });
+        assert.equal(readProjectFile(live, ".assetpack.ts").includes("skeleton("), false);
     });
 
     it("adds Aseprite to inline pipes arrays", () => {
@@ -329,7 +374,7 @@ describe("addPlugins (create-pixi-vn add)", () => {
         });
         addPlugins({ rootFolder: ok, plugins: [3] });
         assert.match(readProjectFile(ok, ".assetpack.ts"), /aseprite\(\),/);
-        assert.equal(JSON.parse(readProjectFile(ok, "package.json")).devDependencies["@drincs/assetpack-plugin-aseprite"], "latest");
+        assert.equal(JSON.parse(readProjectFile(ok, "package.json")).devDependencies["aseprite-converter"], "latest");
 
         const ko = createProject({ ...files, "package.json": JSON.stringify({ dependencies: {} }) });
         assert.throws(() => addPlugins({ rootFolder: ko, plugins: [3] }), /@assetpack\/core/);

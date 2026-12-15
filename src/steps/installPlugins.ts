@@ -49,7 +49,7 @@ export const PLUGINS: Record<PluginEnum, PluginConfig> = {
     },
     // Build-time AssetPack plugin: handled by `installAseprite`, no main/vite/ink changes.
     [PluginEnum.Aseprite]: {
-        dependency: "@drincs/assetpack-plugin-aseprite",
+        dependency: "aseprite-converter",
         mainImports: [],
         hashtagImport: "",
         hashtagCall: "",
@@ -88,7 +88,8 @@ function insertAfterImports(content: string, imports: string[], statements: stri
 /** Plugins with Ink hashtag commands, in the order their handlers are registered. */
 const INK_HANDLER_PLUGINS = [PluginEnum.Rigby2D, PluginEnum.Spine2D, PluginEnum.Live2D];
 
-const ASEPRITE_DEPENDENCY = "@drincs/assetpack-plugin-aseprite";
+const ASEPRITE_DEPENDENCY = "aseprite-converter";
+const LEGACY_ASEPRITE_DEPENDENCY = "@drincs/assetpack-plugin-aseprite";
 const INK_LISTENER_IMPORT = 'import { setupInkHmrListener } from "@drincs/pixi-vn-ink/vite-listener";';
 const INK_VITE_IMPORT = 'import { vitePluginInk } from "@drincs/pixi-vn-ink/vite";';
 const INK_LISTENER_CALL = "await setupInkHmrListener();";
@@ -189,7 +190,7 @@ export function verifyInk(rootFolder: string) {
         if (!fs.statSync(path.join(rootFolder, file)).isFile()) throw new Error(`could not add ${file}`);
     }
 }
-const ASEPRITE_IMPORT = `import { aseprite } from "${ASEPRITE_DEPENDENCY}";`;
+const ASEPRITE_IMPORT = `import { aseprite } from "${ASEPRITE_DEPENDENCY}/assetpack";`;
 
 /**
  * Optional AssetPack plugin converting `.aseprite`, `.ase` and `.pxo` files into
@@ -209,7 +210,8 @@ export function installAseprite(rootFolder: string, { required = false } = {}) {
 
     const original = fs.readFileSync(configPath, "utf-8");
     if (!/pipes:\s*\[/.test(original)) return fail("`pipes: [` not found in .assetpack.ts");
-    let content = original;
+    // migrate the deprecated package: same `aseprite` export, new module path
+    let content = original.replace(/^import \{ aseprite \} from "@drincs\/assetpack-plugin-aseprite";\r?\n?/m, "");
     if (!content.includes("aseprite(")) {
         // multiline `pipes: [` → own line with the same indent as the next item; inline → prefix
         content = content.replace(/^([ \t]*)pipes:\s*\[[ \t]*(\r?\n)([ \t]*)/m, (_, indent, eol, inner) => `${indent}pipes: [${eol}${inner}aseprite(),${eol}${inner}`);
@@ -220,11 +222,52 @@ export function installAseprite(rootFolder: string, { required = false } = {}) {
 
     // Build tool: goes next to @assetpack/core
     const target = pkg.devDependencies?.["@assetpack/core"] ? "devDependencies" : "dependencies";
-    if (!pkg.dependencies?.[ASEPRITE_DEPENDENCY] && !pkg.devDependencies?.[ASEPRITE_DEPENDENCY]) {
+    const legacy = !!(pkg.dependencies?.[LEGACY_ASEPRITE_DEPENDENCY] || pkg.devDependencies?.[LEGACY_ASEPRITE_DEPENDENCY]);
+    if (legacy) {
+        delete pkg.dependencies?.[LEGACY_ASEPRITE_DEPENDENCY];
+        delete pkg.devDependencies?.[LEGACY_ASEPRITE_DEPENDENCY];
+    }
+    if (legacy || (!pkg.dependencies?.[ASEPRITE_DEPENDENCY] && !pkg.devDependencies?.[ASEPRITE_DEPENDENCY])) {
         pkg[target] = Object.fromEntries(
             Object.entries({ ...pkg[target], [ASEPRITE_DEPENDENCY]: "latest" }).sort(([a], [b]) =>
                 a.localeCompare(b),
             ),
+        );
+        fs.writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
+    }
+}
+
+const SKELETON_DEPENDENCY = "skeleton-converter";
+const SKELETON_IMPORT = `import { skeleton } from "${SKELETON_DEPENDENCY}/assetpack";`;
+// Aseprite files are handled by `aseprite()` (spritesheets), not converted to skeletons.
+const SKELETON_PIPE = `skeleton({ sources: ["dragonbones", "spriter"] })`;
+
+/**
+ * AssetPack plugin converting DragonBones and Spriter files into the Spine-style JSON + atlas
+ * read by Spine/Rigby2D. Applied for the Spine2D/Rigby2D plugins when `@assetpack/core` is installed.
+ * `.ase` and `.aseprite` are left to `aseprite()`.
+ */
+export function installSkeleton(rootFolder: string) {
+    const pkgPath = path.join(rootFolder, "package.json");
+    const configPath = path.join(rootFolder, ".assetpack.ts");
+    if (!fs.existsSync(pkgPath) || !fs.existsSync(configPath)) return;
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8"));
+    if (!pkg.dependencies?.["@assetpack/core"] && !pkg.devDependencies?.["@assetpack/core"]) return;
+    const original = fs.readFileSync(configPath, "utf-8");
+    if (!/pipes:\s*\[/.test(original)) return;
+
+    let content = original;
+    if (!content.includes("skeleton(")) {
+        content = content.replace(/^([ \t]*)pipes:\s*\[[ \t]*(\r?\n)([ \t]*)/m, (_, indent, eol, inner) => `${indent}pipes: [${eol}${inner}${SKELETON_PIPE},${eol}${inner}`);
+        if (!content.includes("skeleton(")) content = content.replace(/pipes:\s*\[/, `pipes: [${SKELETON_PIPE}, `);
+    }
+    content = insertAfterImports(content, [SKELETON_IMPORT]);
+    if (content !== original) fs.writeFileSync(configPath, content);
+
+    const target = pkg.devDependencies?.["@assetpack/core"] ? "devDependencies" : "dependencies";
+    if (!pkg.dependencies?.[SKELETON_DEPENDENCY] && !pkg.devDependencies?.[SKELETON_DEPENDENCY]) {
+        pkg[target] = Object.fromEntries(
+            Object.entries({ ...pkg[target], [SKELETON_DEPENDENCY]: "latest" }).sort(([a], [b]) => a.localeCompare(b)),
         );
         fs.writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
     }
@@ -242,6 +285,7 @@ export function installPlugins({
     const addAseprite = plugins.includes(PluginEnum.Aseprite);
     if (addAseprite || autoInstallAseprite) installAseprite(rootFolder, { required: addAseprite });
     if (plugins.length === 0) return;
+    if (plugins.includes(PluginEnum.Spine2D) || plugins.includes(PluginEnum.Rigby2D)) installSkeleton(rootFolder);
     const addInk = plugins.includes(PluginEnum.Ink);
     if (addInk) installInk(rootFolder);
     let inkHandlerPlugins = plugins;
