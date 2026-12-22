@@ -190,7 +190,39 @@ export function verifyInk(rootFolder: string) {
         if (!fs.statSync(path.join(rootFolder, file)).isFile()) throw new Error(`could not add ${file}`);
     }
 }
-const ASEPRITE_IMPORT = `import { aseprite } from "${ASEPRITE_DEPENDENCY}/assetpack";`;
+const ASEPRITE_MODULE = `${ASEPRITE_DEPENDENCY}/assetpack`;
+const ASEPRITE_IMPORT = `import { aseprite } from "${ASEPRITE_MODULE}";`;
+const ASEPRITE_CONFIG_ERROR = "could not update .assetpack.ts: expected one Aseprite import and a call to its binding";
+
+function asepriteBinding(content: string) {
+    const imports = [...content.matchAll(/\bimport\s*\{([^}]*)\}\s*from\s*(["'])([^"']+)\2/g)];
+    const bindings = imports
+        .filter(([, , , module]) => module === ASEPRITE_MODULE)
+        .flatMap(([, names]) => names.split(","))
+        .map((name) => name.trim().match(/^aseprite(?:\s+as\s+([\w$]+))?$/))
+        .filter((match) => match !== null);
+    if (bindings.length !== 1) return undefined;
+    return bindings[0][1] ?? "aseprite";
+}
+
+function hasAsepritePipe(content: string, binding: string) {
+    const escaped = binding.replace(/\$/g, "\\$");
+    return new RegExp(`(?<![\\w$])${escaped}\\s*\\(`).test(content);
+}
+
+function hasValidAsepriteConfig(content: string) {
+    const binding = asepriteBinding(content);
+    return binding !== undefined
+        && !/\b(?:from|import|require)\s*\(?\s*["']@drincs\/assetpack-plugin-aseprite(?:\/[^"']*)?["']/.test(content)
+        && hasAsepritePipe(content, binding);
+}
+
+export function verifyAseprite(rootFolder: string) {
+    const configPath = path.join(rootFolder, ".assetpack.ts");
+    if (!fs.existsSync(configPath) || !hasValidAsepriteConfig(fs.readFileSync(configPath, "utf-8"))) {
+        throw new Error(ASEPRITE_CONFIG_ERROR);
+    }
+}
 
 /**
  * Optional AssetPack plugin converting `.aseprite`, `.ase` and `.pxo` files into
@@ -209,15 +241,22 @@ export function installAseprite(rootFolder: string, { required = false } = {}) {
     }
 
     const original = fs.readFileSync(configPath, "utf-8");
-    if (!/pipes:\s*\[/.test(original)) return fail("`pipes: [` not found in .assetpack.ts");
-    // migrate the deprecated package: same `aseprite` export, new module path
-    let content = original.replace(/^import \{ aseprite \} from "@drincs\/assetpack-plugin-aseprite";\r?\n?/m, "");
-    if (!content.includes("aseprite(")) {
-        // multiline `pipes: [` → own line with the same indent as the next item; inline → prefix
-        content = content.replace(/^([ \t]*)pipes:\s*\[[ \t]*(\r?\n)([ \t]*)/m, (_, indent, eol, inner) => `${indent}pipes: [${eol}${inner}aseprite(),${eol}${inner}`);
-        if (!content.includes("aseprite(")) content = content.replace(/pipes:\s*\[/, "pipes: [aseprite(), ");
+    let content = original.replace(
+        /(\bimport\s*\{[^}]*\}\s*from\s*)(["'])@drincs\/assetpack-plugin-aseprite\2/g,
+        (_, prefix, quote) => `${prefix}${quote}${ASEPRITE_MODULE}${quote}`,
+    );
+    if (content === original) {
+        if (!asepriteBinding(content)) content = insertAfterImports(content, [ASEPRITE_IMPORT]);
+        const binding = asepriteBinding(content);
+        if (binding && !hasAsepritePipe(content, binding)) {
+            if (!/pipes:\s*\[/.test(content)) return fail("`pipes: [` not found in .assetpack.ts");
+            // Match the indentation of the next pipe in multiline configs.
+            const pipe = `${binding}(),`;
+            content = content.replace(/^([ \t]*)pipes:\s*\[[ \t]*(\r?\n)([ \t]*)/m, (_, indent, eol, inner) => `${indent}pipes: [${eol}${inner}${pipe}${eol}${inner}`);
+            if (!hasAsepritePipe(content, binding)) content = content.replace(/pipes:\s*\[/, `pipes: [${pipe} `);
+        }
     }
-    content = insertAfterImports(content, [ASEPRITE_IMPORT]);
+    if (!hasValidAsepriteConfig(content)) return fail(ASEPRITE_CONFIG_ERROR);
     if (content !== original) fs.writeFileSync(configPath, content);
 
     // Build tool: goes next to @assetpack/core

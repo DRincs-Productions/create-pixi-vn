@@ -4,7 +4,7 @@ import path from "node:path";
 import PluginEnum from "../enum/PluginEnum";
 import { LOCK_FILES } from "../utils/pkg-utility";
 import { updateProjectConfig } from "../utils/projectConfig";
-import installPlugins, { PLUGINS, verifyInk } from "./installPlugins";
+import installPlugins, { PLUGINS, verifyAseprite, verifyInk } from "./installPlugins";
 
 /** Ids accepted by `create-pixi-vn add <plugin>`. Every new plugin needs one. */
 export const PLUGIN_IDS: Record<string, PluginEnum> = {
@@ -65,10 +65,7 @@ function verify(rootFolder: string, plugins: PluginEnum[]) {
             continue;
         }
         if (plugin === PluginEnum.Aseprite) {
-            const cfgPath = path.join(rootFolder, ".assetpack.ts");
-            if (!fs.existsSync(cfgPath) || !fs.readFileSync(cfgPath, "utf-8").includes("aseprite(")) {
-                throw new Error("could not update .assetpack.ts");
-            }
+            verifyAseprite(rootFolder);
             continue;
         }
         if (plugin === PluginEnum.Spine2D || plugin === PluginEnum.Rigby2D) {

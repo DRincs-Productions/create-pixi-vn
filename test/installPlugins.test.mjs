@@ -326,6 +326,50 @@ describe("addPlugins (create-pixi-vn add)", () => {
         assert.equal(pkg.devDependencies["@drincs/assetpack-plugin-aseprite"], undefined);
     });
 
+    for (const [variant, importLine, binding] of [
+        ["single quotes", "import { aseprite } from '@drincs/assetpack-plugin-aseprite';", "aseprite"],
+        ["compact import", 'import{aseprite}from"@drincs/assetpack-plugin-aseprite"', "aseprite"],
+        ["aliased import", "import {\n    aseprite as pixels,\n} from '@drincs/assetpack-plugin-aseprite'", "pixels"],
+    ]) {
+        it(`migrates Aseprite through add with ${variant}`, async () => {
+            const { addPlugins, PLUGIN_IDS } = await import("../dist/steps/addPlugins.mjs");
+            const config = `import { pixiPipes } from "@assetpack/core/pixi";\n${importLine}\nexport default { pipes: [...pixiPipes(), ${binding}({ maxTextureSize: 1024 })] };\n`;
+            const root = createProject({
+                "src/main.tsx": "",
+                "package.json": JSON.stringify({ devDependencies: { "@assetpack/core": "^1.7.0", "@drincs/assetpack-plugin-aseprite": "latest" } }),
+                ".assetpack.ts": config,
+            });
+            const options = { rootFolder: root, plugins: [PLUGIN_IDS.aseprite] };
+            addPlugins(options);
+            addPlugins(options);
+            assert.equal(readProjectFile(root, ".assetpack.ts"), config.replace("@drincs/assetpack-plugin-aseprite", "aseprite-converter/assetpack"));
+            assert.deepEqual(JSON.parse(readProjectFile(root, "package.json")).devDependencies, {
+                "@assetpack/core": "^1.7.0",
+                "aseprite-converter": "latest",
+            });
+        });
+    }
+
+    for (const [variant, imports] of [
+        ["stale import", "import * as pixels from '@drincs/assetpack-plugin-aseprite'"],
+        ["duplicate import", 'import { aseprite } from "@drincs/assetpack-plugin-aseprite";\nimport { aseprite } from "aseprite-converter/assetpack";'],
+    ]) {
+        it(`rejects a ${variant} during the Aseprite dry run`, async () => {
+            const { addPlugins, PLUGIN_IDS } = await import("../dist/steps/addPlugins.mjs");
+            const files = {
+                "src/main.tsx": "",
+                "package.json": JSON.stringify({ devDependencies: { "@assetpack/core": "^1.7.0", "@drincs/assetpack-plugin-aseprite": "latest" } }),
+                ".assetpack.ts": `${imports}\nexport default { pipes: [aseprite()] };\n`,
+            };
+            const root = createProject(files);
+            assert.throws(() => addPlugins({ rootFolder: root, plugins: [PLUGIN_IDS.aseprite] }), /could not update \.assetpack\.ts/);
+            for (const [file, original] of Object.entries(files)) {
+                assert.equal(readProjectFile(root, file), original);
+                assert.equal(existsSync(path.join(root, `${file}.back`)), false);
+            }
+        });
+    }
+
     it("adds skeleton-converter with Spine or Rigby2D, leaving .ase/.aseprite to aseprite()", () => {
         const config = 'import { pixiPipes } from "@assetpack/core/pixi";\n\nexport default {\n    pipes: [\n        ...pixiPipes(),\n    ],\n};\n';
         for (const plugin of [1, 5]) {
