@@ -79,7 +79,22 @@ export default function applyPackageManager(rootFolder: string, pm: PackageManag
         writePnpmWorkspace(rootFolder);
         writeNpmrc(rootFolder);
     }
-    if (pm.name === "yarn" && (pm.yarnMajor ?? 0) >= 2) writeYarnrc(rootFolder);
+    if (pm.name === "yarn") {
+        addYarnAnimejsDependency(rootFolder);
+        if ((pm.yarnMajor ?? 0) >= 2) writeYarnrc(rootFolder);
+    }
+}
+
+// Yarn requires the game to provide Pixi'VN's Anime.js peer explicitly.
+function addYarnAnimejsDependency(rootFolder: string) {
+    transform(path.join(rootFolder, "package.json"), (text) => {
+        const pkg = JSON.parse(text);
+        if (!pkg.dependencies?.react || !pkg.dependencies["@drincs/pixi-vn"]) return text;
+        if (pkg.dependencies.animejs || pkg.devDependencies?.animejs) return text;
+        pkg.dependencies.animejs = "^5.0.1";
+        const eol = text.includes("\r\n") ? "\r\n" : "\n";
+        return `${JSON.stringify(pkg, null, 2).replaceAll("\n", eol)}${eol}`;
+    });
 }
 
 /**

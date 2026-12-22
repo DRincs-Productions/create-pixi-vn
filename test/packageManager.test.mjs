@@ -86,6 +86,11 @@ describe("applyPackageManager on the real templates", () => {
                         const f = path.join(dest, rel);
                         if (fs.existsSync(f)) JSON.parse(fs.readFileSync(f, "utf8"));
                     }
+                    const source = JSON.parse(fs.readFileSync(path.join(template, "package.json"), "utf8"));
+                    const generated = JSON.parse(fs.readFileSync(path.join(dest, "package.json"), "utf8"));
+                    const plainInteractiveFiction = ["interactive-fiction", "interactive-fiction-tauri"].includes(path.basename(template));
+                    const expected = plainInteractiveFiction && pm === "yarn" ? "^5.0.1" : source.dependencies?.animejs;
+                    assert.equal(generated.dependencies?.animejs, expected);
                     if (pm === "npm") return;
                     // no npm command left behind, except the allowed ones
                     for (const f of files.filter((f) => /\.(ya?ml|json|md|ts)$/.test(f) && !f.endsWith("bun.lock") && !f.endsWith(".gen.json"))) {
