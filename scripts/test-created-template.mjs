@@ -4,7 +4,7 @@
 // Usage: node scripts/test-created-template.mjs <template> [npm|pnpm|yarn|bun]
 //   <template>: a folder of templates/react (e.g. visual-novel-ink-tauri) or `lib`.
 //   The package manager is chosen at random when omitted (or from the PM environment variable).
-import { cpSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -41,6 +41,13 @@ try {
 
     console.log(`::group::${pm} install`);
     await run(pm, ["install"]);
+    if (template === "interactive-fiction" || template === "interactive-fiction-tauri") {
+        const installed = readdirSync(path.join(rootFolder, "node_modules"), { recursive: true, withFileTypes: true })
+            .find((entry) => entry.name === "animejs" && path.basename(entry.parentPath) === "node_modules");
+        if (installed) {
+            throw new Error(`${template} installed Anime.js at ${path.join(installed.parentPath, installed.name)}`);
+        }
+    }
     console.log("::endgroup::");
 
     console.log(`::group::${pm} run build`);

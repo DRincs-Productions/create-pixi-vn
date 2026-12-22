@@ -1,7 +1,7 @@
 name: Created templates build
 
 # Creates a project from every template (game-engine excluded) the way create-pixi-vn does, with a package
-# manager picked at random for each job (npm, pnpm, yarn or bun), then installs and builds it.
+# manager picked at random (npm, pnpm, yarn or bun), with Yarn by default for the plain IF templates.
 
 on:
   workflow_dispatch:
@@ -26,7 +26,7 @@ on:
           - interactive-fiction-ink-tauri
           - lib
       package-manager:
-        description: "Package manager (random: one picked at random per template)"
+        description: "Package manager (random: Yarn for plain Interactive Fiction, random for other templates)"
         type: choice
         default: random
         options: [random, npm, pnpm, yarn, bun]
@@ -35,6 +35,7 @@ on:
   pull_request:
     paths:
       - "src/**"
+      - "templates/**"
       - "scripts/test-created-template.mjs"
       - ".github/workflows/created-templates.yml"
 
@@ -90,7 +91,10 @@ jobs:
             if [ "$pm" = "yarn" ]; then pm=random; fi
           fi
           if [ -z "$pm" ] || [ "$pm" = "random" ]; then
-            pm=$(shuf -e $managers -n 1)
+            case "${{ matrix.template }}" in
+              interactive-fiction|interactive-fiction-tauri) pm=yarn ;;
+              *) pm=$(shuf -e $managers -n 1) ;;
+            esac
           fi
           echo "pm=$pm" >> "$GITHUB_OUTPUT"
           echo "${{ matrix.template }} → $pm" >> "$GITHUB_STEP_SUMMARY"
@@ -105,7 +109,7 @@ jobs:
         if: steps.pm.outputs.pm == 'yarn'
         run: |
           corepack enable
-          corepack prepare yarn@stable --activate
+          corepack prepare yarn@4.19.0 --activate
 
       - name: build create-pixi-vn
         run: |
