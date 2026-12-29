@@ -169,7 +169,100 @@ describe("addPlugins (create-pixi-vn add)", () => {
     });
 
     it("exposes a command id for every plugin", () => {
-        assert.deepEqual(Object.keys(PLUGIN_IDS).sort(), ["aseprite", "ink", "live2d", "quest-system", "rigby2d", "spine2d"]);
+        assert.deepEqual(Object.keys(PLUGIN_IDS).sort(), ["aseprite", "ink", "live2d", "quest-system", "rigby2d", "spine2d", "time-system"]);
+    });
+
+    const timeSystem = PLUGIN_IDS["time-system"];
+    const timeData = "src/content/time-data.ts";
+    const clock = "src/components/game-clock.tsx";
+    const inkTime = "src/content/ink/time-commands.ts";
+    const hashtags = "src/content/ink/hashtag-commands.ts";
+    const narration = "src/routes/game/narration.tsx";
+    const menubar = "src/components/screens/narration/narration-menubar.tsx";
+    const nativeClock = "src/components/screens/navigation/time.tsx";
+    function copyTimeTemplate(name, extraFiles = []) {
+        const template = path.resolve("templates/react", name);
+        const files = [
+            "package.json", "src/main.tsx", "src/content/index.ts",
+            "src/routes/__root.tsx", "vite.config.ts", "AGENTS.md", narration, ...extraFiles,
+        ];
+        return createProject(Object.fromEntries(files.map((file) => [file, readProjectFile(template, file)])));
+    }
+
+    for (const suffix of ["", "-ink", "-tauri", "-ink-tauri"]) {
+        for (const [family, placement, mount] of [
+            ["visual-novel", narration, "<GameClock />"],
+            ["interactive-fiction", menubar, "<GameClock expandable />"],
+        ]) {
+            const name = family + suffix;
+            it(`adds Time System to ${name} through create and add`, () => {
+                for (const install of [installPlugins, addPlugins]) {
+                    const hasInk = suffix.includes("ink");
+                    const extra = [placement, ...(hasInk ? [hashtags] : [])];
+                    const root = copyTimeTemplate(name, extra);
+                    writeFileSync(path.join(root, "game-project.json"), "{}");
+                    install({ rootFolder: root, plugins: [timeSystem] });
+                    const pkg = JSON.parse(readProjectFile(root, "package.json"));
+                    assert.equal(pkg.dependencies["@drincs/nqtr"], "latest");
+                    assert.match(readProjectFile(root, timeData), /timeTracker\.initialize\(/);
+                    assert.match(readProjectFile(root, clock), /import "@\/content\/time-data"/);
+                    assert.ok(readProjectFile(root, placement).includes(mount));
+                    if (hasInk) {
+                        assert.match(readProjectFile(root, inkTime), /sections: \{ time: true \}/);
+                        assert.ok(pkg.dependencies.zod || pkg.devDependencies.zod);
+                    } else {
+                        assert.equal(existsSync(path.join(root, inkTime)), false);
+                    }
+                    if (install === addPlugins) {
+                        assert.deepEqual(JSON.parse(readProjectFile(root, "game-project.json")).plugins, ["time-system"]);
+                    }
+                    const customized = readProjectFile(root, timeData).replace("dayStartTime: 0", "dayStartTime: 8");
+                    writeFileSync(path.join(root, timeData), customized);
+                    install({ rootFolder: root, plugins: [timeSystem] });
+                    assert.equal(readProjectFile(root, placement).split(mount).length, 2);
+                    assert.equal(readProjectFile(root, timeData), customized);
+                }
+            });
+        }
+    }
+
+    it("keeps the existing Point & Click time setup", () => {
+        const root = copyTimeTemplate("point-and-click-ink", [timeData, nativeClock, hashtags]);
+        const original = [timeData, nativeClock, hashtags].map((file) => readProjectFile(root, file));
+        const originalVersion = JSON.parse(readProjectFile(root, "package.json")).dependencies["@drincs/nqtr"];
+        assert.ok(originalVersion);
+        addPlugins({ rootFolder: root, plugins: [timeSystem] });
+        assert.deepEqual([timeData, nativeClock, hashtags].map((file) => readProjectFile(root, file)), original);
+        assert.equal(JSON.parse(readProjectFile(root, "package.json")).dependencies["@drincs/nqtr"], originalVersion);
+        assert.equal(existsSync(path.join(root, inkTime)), false);
+    });
+
+    it("keeps quest and time Ink commands when combined in either order", () => {
+        const quest = PLUGIN_IDS["quest-system"];
+        for (const order of [[timeSystem, quest], [quest, timeSystem]]) {
+            const root = copyTimeTemplate("interactive-fiction-ink", [menubar, hashtags, "src/locales/en.json"]);
+            for (const plugin of order) addPlugins({ rootFolder: root, plugins: [plugin] });
+            assert.match(readProjectFile(root, hashtags), /sections: \{ quest: true \}/);
+            assert.match(readProjectFile(root, inkTime), /sections: \{ time: true \}/);
+            const menu = readProjectFile(root, menubar);
+            assert.match(menu, /<GameClock expandable \/>/);
+            assert.match(menu, /t\("quests"\)/);
+        }
+    });
+
+    it("registers time commands when Ink is added later", () => {
+        const root = copyTimeTemplate("visual-novel");
+        addPlugins({ rootFolder: root, plugins: [timeSystem] });
+        addPlugins({ rootFolder: root, plugins: [PLUGIN_IDS.ink] });
+        assert.match(readProjectFile(root, inkTime), /sections: \{ time: true \}/);
+        assert.equal(JSON.parse(readProjectFile(root, "package.json")).dependencies.zod, "latest");
+    });
+
+    it("rejects a project with an unsupported clock placement without modifying it", () => {
+        const root = createProject({ ...files(), "src/content/index.ts": "", [narration]: "export {};" });
+        assert.throws(() => addPlugins({ rootFolder: root, plugins: [timeSystem] }), /clock placement/);
+        assert.equal(readProjectFile(root, "package.json"), "{}");
+        assert.equal(existsSync(path.join(root, timeData)), false);
     });
 
     it("adds Ink and Spine to a React template while preserving TypeScript narration", () => {

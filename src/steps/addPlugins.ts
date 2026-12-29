@@ -5,10 +5,12 @@ import PluginEnum from "../enum/PluginEnum";
 import { LOCK_FILES } from "../utils/pkg-utility";
 import { updateProjectConfig } from "../utils/projectConfig";
 import installPlugins, { PLUGINS, verifyAseprite, verifyInk } from "./installPlugins";
+import { hasTimeSystem, verifyTimeSystem } from "./installTimeSystem";
 
 /** Ids accepted by `create-pixi-vn add <plugin>`. Every new plugin needs one. */
 export const PLUGIN_IDS: Record<string, PluginEnum> = {
     "quest-system": PluginEnum.QuestSystem,
+    "time-system": PluginEnum.TimeSystem,
     rigby2d: PluginEnum.Rigby2D,
     spine2d: PluginEnum.Spine2D,
     live2d: PluginEnum.Live2D,
@@ -62,6 +64,11 @@ function verify(rootFolder: string, plugins: PluginEnum[]) {
         }
         if (plugin === PluginEnum.Ink) {
             verifyInk(rootFolder);
+            if (hasTimeSystem(rootFolder)) verifyTimeSystem(rootFolder);
+            continue;
+        }
+        if (plugin === PluginEnum.TimeSystem) {
+            verifyTimeSystem(rootFolder);
             continue;
         }
         if (plugin === PluginEnum.Aseprite) {

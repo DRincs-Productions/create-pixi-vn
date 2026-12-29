@@ -165,6 +165,11 @@ export default async function gameTypeQuestions({ packageName }: { packageName: 
                               value: PluginEnum.QuestSystem,
                               hint: t("pluginQuestSystemHint"),
                           },
+                          {
+                              label: t("pluginTimeSystem"),
+                              value: PluginEnum.TimeSystem,
+                              hint: t("pluginTimeSystemHint"),
+                          },
                       ]
                     : []),
                 ...(gameType !== GameTypesEnum.InteractiveFiction

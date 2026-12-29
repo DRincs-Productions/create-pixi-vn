@@ -30,6 +30,15 @@ describe("getMatchingSkills", () => {
         assert.equal(roves.skills, undefined);
     });
 
+    it("offers the NQTR skills for Time System projects with or without Ink", () => {
+        for (const ink of [{}, { "@drincs/pixi-vn-ink": "latest" }]) {
+            const skills = getMatchingSkills({ "@drincs/nqtr": "latest", ...ink });
+            const nqtr = skills.find((skill) => skill.name === "nqtr");
+            assert.equal(nqtr.repository, "DRincs-Productions/nqtr@latest");
+            assert.equal(nqtr.skills, undefined);
+        }
+    });
+
     it("adds the Roves skills whenever @drincs/roves-api is installed", () => {
         const names = getMatchingSkills({
             "@drincs/pixi-vn": "latest",

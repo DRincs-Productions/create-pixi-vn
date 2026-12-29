@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import PluginEnum from "../enum/PluginEnum";
 import installQuestSystem from "./installQuestSystem";
+import { hasTimeSystem, installTimeSystem, installTimeInkCommands } from "./installTimeSystem";
 
 type PluginConfig = {
     dependency: string;
@@ -26,6 +27,14 @@ export const PLUGINS: Record<PluginEnum, PluginConfig> = {
     },
     [PluginEnum.QuestSystem]: {
         dependency: "@drincs/nqtr",
+        mainImports: [],
+        hashtagImport: "",
+        hashtagCall: "",
+        manualChunk: `if (id.includes("@drincs/nqtr")) return "nqtr";`,
+    },
+    [PluginEnum.TimeSystem]: {
+        dependency: "@drincs/nqtr",
+        inkDependencies: ["zod"],
         mainImports: [],
         hashtagImport: "",
         hashtagCall: "",
@@ -344,6 +353,7 @@ export function installPlugins({
             for (const dep of [dependency, ...extraDependencies, ...(hasInk ? inkDependencies : [])]) addDependency(dep);
         }
         if (addInk) {
+            if (hasTimeSystem(rootFolder)) addDependency("zod");
             for (const plugin of INK_HANDLER_PLUGINS) {
                 const { dependency, inkDependencies = [] } = PLUGINS[plugin];
                 if (deps[dependency] || pkg.devDependencies?.[dependency]) inkDependencies.forEach(addDependency);
@@ -360,6 +370,8 @@ export function installPlugins({
     }
 
     if (plugins.includes(PluginEnum.QuestSystem)) installQuestSystem(rootFolder);
+    if (plugins.includes(PluginEnum.TimeSystem)) installTimeSystem(rootFolder);
+    if (addInk) installTimeInkCommands(rootFolder);
 
     // main file: imports (plus plugin setup statements) after the other imports
     const mainPath = ["src/main.tsx", "src/main.ts"]

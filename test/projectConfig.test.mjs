@@ -68,8 +68,8 @@ describe("game-project.json", () => {
 
     it("lists plugin ids in the order of the add command", () => {
         assert.deepEqual(
-            pluginIdsOf([PLUGIN_IDS.live2d, PLUGIN_IDS.ink, PLUGIN_IDS.rigby2d, PLUGIN_IDS["quest-system"]]),
-            ["quest-system", "rigby2d", "live2d", "ink"],
+            pluginIdsOf([PLUGIN_IDS.live2d, PLUGIN_IDS.ink, PLUGIN_IDS.rigby2d, PLUGIN_IDS["quest-system"], PLUGIN_IDS["time-system"]]),
+            ["quest-system", "time-system", "rigby2d", "live2d", "ink"],
         );
     });
 

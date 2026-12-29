@@ -5,5 +5,6 @@ enum PluginEnum {
     Aseprite,
     Ink,
     Rigby2D,
+    TimeSystem,
 }
 export default PluginEnum;
