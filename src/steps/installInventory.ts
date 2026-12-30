@@ -4,51 +4,112 @@ import { fileURLToPath } from "node:url";
 
 const view = "src/components/menus/inventory-menu.tsx";
 const contentExamples = ["src/content/items.ts", "src/content/inventories.ts", "src/content/shops.ts"];
-const tools = "src/components/screens/navigation/tools.tsx";
-const rootRoute = "src/routes/__root.tsx";
-const viteConfig = "vite.config.ts";
 const hashtags = "src/content/ink/hashtag-commands.ts";
 export const inventoryInkRegistration = /\bcreateInventoryHandler\s*\(/;
 
-const edits = [
+type Edit = {
+    file: string;
+    /** Found in files that already have this edit. */
+    installed: RegExp;
+    /** Start of the line that the insertion goes before. The first group is its indentation. */
+    anchor: RegExp;
+    insertion: string[];
+    importLine?: string;
+};
+
+const openInventory: Omit<Edit, "file"> = {
+    installed: /\bconst setInventory =/,
+    anchor: /^([ \t]*)const setSettings =/m,
+    insertion: ['const setInventory = useSetSearchParamState<boolean>("inventory");'],
+};
+
+/** Where the inventory is opened from: the first file that exists tells the kind of game. */
+const placements: Edit[][] = [
+    // Point & Click: navigation tools
+    [
+        {
+            file: "src/components/screens/navigation/tools.tsx",
+            installed: /<InventoryTrigger\b/,
+            anchor: /^([ \t]*)<ToolButton\s+ariaLabel=\{t\("map"\)\}/m,
+            insertion: ["<InventoryBalance />", "<InventoryTrigger button={ToolButton} />"],
+            importLine: 'import { InventoryBalance, InventoryTrigger } from "@/components/menus/inventory-menu";',
+        },
+    ],
+    // Visual Novel: quick tools under the dialogue
+    [
+        { file: "src/components/quick-tools.tsx", ...openInventory },
+        {
+            file: "src/components/quick-tools.tsx",
+            installed: /\bsetInventory\(true\)/,
+            anchor: /^([ \t]*)<Toggle\s/m,
+            insertion: [
+                "<Button",
+                '    variant="ghost"',
+                '    size="xs"',
+                '    className="h-5 px-1 text-[10px] sm:h-6 sm:px-2 sm:text-xs"',
+                "    onClick={() => setInventory(true)}",
+                ">",
+                '    {t("inventoryTitle", { defaultValue: "Inventory" })}',
+                "</Button>",
+            ],
+        },
+    ],
+    // Interactive Fiction: top bar, before the clock and the theme buttons
+    [
+        { file: "src/components/screens/narration/narration-menubar.tsx", ...openInventory },
+        {
+            file: "src/components/screens/narration/narration-menubar.tsx",
+            installed: /\bsetInventory\(true\)/,
+            anchor: /^([ \t]*)<(?:GameClock|ThemeModeToggle)\b/m,
+            insertion: [
+                '<Button variant="ghost" size="sm" onClick={() => setInventory(true)}>',
+                '    {t("inventoryTitle", { defaultValue: "Inventory" })}',
+                "</Button>",
+            ],
+            importLine: 'import { Button } from "@/components/ui/button";',
+        },
+    ],
+];
+
+const commonEdits: Edit[] = [
     {
-        file: tools,
-        importLine: 'import { InventoryBalance, InventoryTrigger } from "@/components/menus/inventory-menu";',
-        anchor: '                <ToolButton\n                    ariaLabel={t("map")}',
-        insertion: "                <InventoryBalance />\n                <InventoryTrigger button={ToolButton} />\n",
-    },
-    {
-        file: rootRoute,
+        file: "src/routes/__root.tsx",
+        installed: /<InventoryMenu\b/,
+        anchor: /^([ \t]*)<(?:MemoMenu|OfflineAllert) \/>/m,
+        insertion: ["<InventoryMenu />"],
         importLine: 'import { InventoryMenu } from "@/components/menus/inventory-menu";',
-        anchor: "                <MemoMenu />",
-        insertion: "                <InventoryMenu />\n",
     },
     {
-        file: viteConfig,
+        file: "vite.config.ts",
+        installed: /\bvitePluginInventory\s*\(/,
+        anchor: /^([ \t]*)VitePWA\(/m,
+        insertion: ['vitePluginInventory({ typeFilePath: "./src/inventory.keys.gen.ts" }),'],
         importLine: 'import { vitePluginInventory } from "@drincs/pixi-vn-inventory/vite";',
-        anchor: "            VitePWA(",
-        insertion: "            vitePluginInventory({ typeFilePath: \"./src/inventory.keys.gen.ts\" }),\n",
-        existing: /\bvitePluginInventory\s*\(/,
     },
 ];
 
+function getEdits(rootFolder: string) {
+    const exists = ({ file }: Edit) => fs.existsSync(path.join(rootFolder, file));
+    const placement = placements.find(([edit]) => exists(edit));
+    if (!placement || !commonEdits.every(exists)) {
+        throw new Error("Inventory requires a Pixi’VN React game template");
+    }
+    return [...placement, ...commonEdits];
+}
+
 export function installInventory(rootFolder: string) {
-    const changes = edits.map(({ file, anchor, importLine, insertion, existing }) => {
-        const target = path.join(rootFolder, file);
-        if (!fs.existsSync(target)) throw new Error("Inventory requires a Point & Click React template");
-        const source = fs.readFileSync(target, "utf8");
-        if (existing?.test(source)) return { target, source, updated: source };
+    const updates = new Map<string, string>();
+    for (const { file, installed, anchor, insertion, importLine } of getEdits(rootFolder)) {
+        const source = updates.get(file) ?? fs.readFileSync(path.join(rootFolder, file), "utf8");
+        if (installed.test(source)) continue;
+        if (!anchor.test(source)) throw new Error(`could not locate the inventory integration in ${file}`);
         const eol = source.includes("\r\n") ? "\r\n" : "\n";
-        const withEol = (text: string) => text.replace(/\n/g, eol);
-        const marker = withEol(insertion);
-        let updated = source;
-        if (!updated.includes(marker)) {
-            if (!updated.includes(withEol(anchor))) throw new Error(`could not locate the inventory integration in ${file}`);
-            updated = updated.replace(withEol(anchor), marker + withEol(anchor));
-        }
-        if (!updated.includes(importLine)) updated = `${importLine}${eol}${updated}`;
-        return { target, source, updated };
-    });
+        const updated = source.replace(
+            anchor,
+            (match, indent: string) => insertion.map((line) => `${indent}${line}${eol}`).join("") + match,
+        );
+        updates.set(file, importLine && !source.includes(importLine) ? `${importLine}${eol}${updated}` : updated);
+    }
 
     // The examples depend on each other: next to existing content they could refer to missing items.
     const hasContent = contentExamples.some((file) => fs.existsSync(path.join(rootFolder, file)));
@@ -58,9 +119,7 @@ export function installInventory(rootFolder: string) {
         fs.mkdirSync(path.dirname(target), { recursive: true });
         fs.copyFileSync(fileURLToPath(new URL(`../../templates/plugins/inventory/${file}`, import.meta.url)), target);
     }
-    for (const { target, source, updated } of changes) {
-        if (source !== updated) fs.writeFileSync(target, updated);
-    }
+    for (const [file, updated] of updates) fs.writeFileSync(path.join(rootFolder, file), updated);
 }
 
 export function verifyInventory(rootFolder: string) {
@@ -68,10 +127,8 @@ export function verifyInventory(rootFolder: string) {
     if (!contentExamples.some((file) => fs.existsSync(path.join(rootFolder, file)))) {
         throw new Error("could not create the inventory content examples");
     }
-    for (const { file, importLine, insertion, existing } of edits) {
-        const source = fs.readFileSync(path.join(rootFolder, file), "utf8").replace(/\r\n/g, "\n");
-        if (existing?.test(source)) continue;
-        if (!source.includes(importLine) || !source.includes(insertion)) {
+    for (const { file, installed } of getEdits(rootFolder)) {
+        if (!installed.test(fs.readFileSync(path.join(rootFolder, file), "utf8"))) {
             throw new Error(`could not set up inventory in ${file}`);
         }
     }

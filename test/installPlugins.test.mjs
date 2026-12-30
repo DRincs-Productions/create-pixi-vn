@@ -179,6 +179,7 @@ describe("addPlugins (create-pixi-vn add)", () => {
     const hashtags = "src/content/ink/hashtag-commands.ts";
     const narration = "src/routes/game/narration.tsx";
     const menubar = "src/components/screens/narration/narration-menubar.tsx";
+    const quickTools = "src/components/quick-tools.tsx";
     const nativeClock = "src/components/screens/navigation/time.tsx";
     const inventoryMenu = "src/components/menus/inventory-menu.tsx";
     const navigationTools = "src/components/screens/navigation/tools.tsx";
@@ -226,6 +227,30 @@ describe("addPlugins (create-pixi-vn add)", () => {
                 assert.deepEqual(files.map((file) => readProjectFile(root, file)), before);
             }
         });
+        for (const [family, placement, entry] of [
+            ["visual-novel", quickTools, /onClick=\{\(\) => setInventory\(true\)\}\s+>\s+\{t\("inventoryTitle", [^\n]+\s+<\/Button>\s+<Toggle\s/],
+            ["interactive-fiction", menubar, /<\/MenubarMenu>\s+<Button [^\n]+setInventory\(true\)\}>\s+\{t\("inventoryTitle", [^\n]+\s+<\/Button>\s+<ThemeModeToggle /],
+        ]) {
+            it(`adds Inventory to ${family}${suffix} through create and add`, () => {
+                for (const install of [installPlugins, addPlugins]) {
+                    const hasInk = suffix.includes("ink");
+                    const root = copyTimeTemplate(family + suffix, [placement, ...(hasInk ? [hashtags] : [])]);
+                    writeFileSync(path.join(root, "game-project.json"), "{}");
+                    install({ rootFolder: root, plugins: [PLUGIN_IDS.inventory] });
+                    const source = readProjectFile(root, placement);
+                    assert.match(source, entry);
+                    assert.equal(source.split("const setInventory = useSetSearchParamState").length, 2);
+                    assert.match(readProjectFile(root, "src/routes/__root.tsx"), /<InventoryMenu \/>\s+<OfflineAllert \/>/);
+                    assert.match(readProjectFile(root, "vite.config.ts"), /vitePluginInventory\(\{ typeFilePath: "\.\/src\/inventory\.keys\.gen\.ts" \}\),\s+VitePWA\(/);
+                    assert.match(readProjectFile(root, "src/content/inventories.ts"), /inventory\.define\("mc", \{/);
+                    if (hasInk) assert.match(readProjectFile(root, hashtags), /createInventoryHandler\(\{ customerId: "mc" \}\)/);
+                    const files = [placement, "src/routes/__root.tsx", "vite.config.ts"];
+                    const before = files.map((file) => readProjectFile(root, file));
+                    install({ rootFolder: root, plugins: [PLUGIN_IDS.inventory] });
+                    assert.deepEqual(files.map((file) => readProjectFile(root, file)), before);
+                }
+            });
+        }
         for (const [family, placement, mount] of [
             ["visual-novel", narration, "<GameClock />"],
             ["interactive-fiction", menubar, "<GameClock expandable />"],
@@ -296,10 +321,34 @@ describe("addPlugins (create-pixi-vn add)", () => {
     });
 
     it("rejects Inventory on unsupported templates without updating the project", () => {
-        const root = copyTimeTemplate("visual-novel");
-        const original = readProjectFile(root, "package.json");
-        assert.throws(() => addPlugins({ rootFolder: root, plugins: [PLUGIN_IDS.inventory] }), /Point & Click/);
-        assert.equal(readProjectFile(root, "package.json"), original);
+        const root = createProject({ "package.json": "{}", "vite.config.ts": "VitePWA({})", "src/main.tsx": "" });
+        assert.throws(
+            () => addPlugins({ rootFolder: root, plugins: [PLUGIN_IDS.inventory] }),
+            /requires a Pixi’VN React game template/,
+        );
+        assert.equal(readProjectFile(root, "package.json"), "{}");
+        assert.equal(existsSync(path.join(root, inventoryMenu)), false);
+    });
+
+    it("combines Inventory with quests and time in either order", () => {
+        const plugins = [PLUGIN_IDS.inventory, PLUGIN_IDS["quest-system"], timeSystem];
+        for (const [name, placement] of [["visual-novel", quickTools], ["interactive-fiction", menubar]]) {
+            for (const order of [plugins, plugins.toReversed()]) {
+                const root = copyTimeTemplate(name, [placement, "src/locales/en.json"]);
+                for (const plugin of order) addPlugins({ rootFolder: root, plugins: [plugin] });
+                assert.match(readProjectFile(root, placement), /setInventory\(true\)/);
+                assert.match(readProjectFile(root, placement), /t\("quests"\)/);
+                if (placement === menubar) {
+                    const bar = readProjectFile(root, menubar);
+                    assert.equal(bar.split("import { Button }").length, 2);
+                    const clockAt = bar.indexOf("<GameClock expandable />");
+                    assert.ok(bar.indexOf('t("quests")') < clockAt && bar.indexOf("setInventory(true)") < clockAt);
+                }
+                const route = readProjectFile(root, "src/routes/__root.tsx");
+                assert.match(route, /<InventoryMenu \/>/);
+                assert.match(route, /<MemoMenu \/>/);
+            }
+        }
     });
 
     it("keeps the existing Point & Click time setup", () => {

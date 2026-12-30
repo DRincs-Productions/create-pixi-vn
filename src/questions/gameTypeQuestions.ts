@@ -158,13 +158,11 @@ export default async function gameTypeQuestions({ packageName }: { packageName: 
         const selectedPlugins = await multiselect({
             message: t("pluginsPrompt"),
             options: [
-                ...(gameType === GameTypesEnum.PointAndClick
-                    ? [{
-                          label: t("pluginInventory"),
-                          value: PluginEnum.Inventory,
-                          hint: t("pluginInventoryHint"),
-                      }]
-                    : []),
+                {
+                    label: t("pluginInventory"),
+                    value: PluginEnum.Inventory,
+                    hint: t("pluginInventoryHint"),
+                },
                 ...(gameType !== GameTypesEnum.PointAndClick
                     ? [
                           {

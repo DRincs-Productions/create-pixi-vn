@@ -47,14 +47,15 @@ export default function installQuestSystem(rootFolder: string) {
     } else {
         edit("src/components/screens/narration/narration-menubar.tsx", (content) => {
             if (content.includes('t("quests")')) return content;
-            return `import { Button } from "@/components/ui/button";\n${content}`
+            const buttonImport = 'import { Button } from "@/components/ui/button";';
+            return (content.includes(buttonImport) ? content : `${buttonImport}\n${content}`)
                 .replace(
                     "    const setSaves =",
                     '    const setMemo = useSetSearchParamState<boolean>("memo");\n    const setSaves =',
                 )
                 .replace(
-                    "<ThemeModeToggle",
-                    '<Button variant="ghost" size="sm" onClick={() => setMemo(true)}>{t("quests")}</Button>\n                <ThemeModeToggle',
+                    /<(?:GameClock|ThemeModeToggle)\b/,
+                    '<Button variant="ghost" size="sm" onClick={() => setMemo(true)}>{t("quests")}</Button>\n                $&',
                 );
         });
     }
