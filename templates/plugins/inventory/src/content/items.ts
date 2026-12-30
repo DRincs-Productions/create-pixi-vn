@@ -14,4 +14,4 @@ export const sword = new ItemBaseModel("sword", {
     categories: ["weapons", "equippable"],
 });
 
-RegisteredItems.add([apple, sword]);
+RegisteredItems.add(apple, sword);

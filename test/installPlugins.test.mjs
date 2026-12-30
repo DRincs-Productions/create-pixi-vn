@@ -207,7 +207,7 @@ describe("addPlugins (create-pixi-vn add)", () => {
                 assert.match(readProjectFile(root, inventoryMenu), /equipment\.equip\(PLAYER_ID, selected\.id\)/);
                 assert.match(readProjectFile(root, "src/content/shops.ts"), /export const market = new ShopBaseModel\("market"/);
                 assert.match(readProjectFile(root, "src/content/shops.ts"), /RegisteredShops\.add\(market\)/);
-                assert.match(readProjectFile(root, "src/content/items.ts"), /RegisteredItems\.add\(\[apple, sword\]\)/);
+                assert.match(readProjectFile(root, "src/content/items.ts"), /RegisteredItems\.add\(apple, sword\)/);
                 assert.match(readProjectFile(root, "src/content/inventories.ts"), /inventory\.define\("mc", \{/);
                 assert.match(readProjectFile(root, navigationTools), /<InventoryBalance \/>\s+<InventoryTrigger button=\{ToolButton\} \/>\s+<ToolButton\s+ariaLabel=\{t\("map"\)\}/);
                 assert.match(readProjectFile(root, "src/routes/__root.tsx"), /<InventoryMenu \/>\s+<MemoMenu \/>/);
