@@ -39,6 +39,16 @@ describe("getMatchingSkills", () => {
         }
     });
 
+    it("offers the Inventory skill set including its Ink skill", () => {
+        const inventory = getMatchingSkills({
+            "@drincs/pixi-vn": "latest",
+            "@drincs/pixi-vn-ink": "latest",
+            "@drincs/pixi-vn-inventory": "latest",
+        }).find((skill) => skill.name === "pixi-vn-inventory");
+        assert.equal(inventory.repository, "DRincs-Productions/pixi-vn-inventory@latest");
+        assert.equal(inventory.skills, undefined);
+    });
+
     it("adds the Roves skills whenever @drincs/roves-api is installed", () => {
         const names = getMatchingSkills({
             "@drincs/pixi-vn": "latest",

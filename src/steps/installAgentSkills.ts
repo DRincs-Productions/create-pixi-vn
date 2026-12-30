@@ -34,6 +34,12 @@ type SkillPackage = {
 
 const skillPackages: SkillPackage[] = [
     {
+        dependencies: ["@drincs/pixi-vn-inventory"],
+        repository: "DRincs-Productions/pixi-vn-inventory@latest",
+        label: "Pixi’VN Inventory",
+        name: "pixi-vn-inventory",
+    },
+    {
         dependencies: ["@drincs/pixi-vn"],
         repository: "DRincs-Productions/pixi-vn@latest",
         label: "Pixi’VN",

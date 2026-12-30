@@ -6,5 +6,6 @@ enum PluginEnum {
     Ink,
     Rigby2D,
     TimeSystem,
+    Inventory,
 }
 export default PluginEnum;

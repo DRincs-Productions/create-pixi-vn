@@ -3,6 +3,7 @@ import path from "node:path";
 import PluginEnum from "../enum/PluginEnum";
 import installQuestSystem from "./installQuestSystem";
 import { hasTimeSystem, installTimeSystem, installTimeInkCommands } from "./installTimeSystem";
+import { installInventory, inventoryInkRegistration } from "./installInventory";
 
 type PluginConfig = {
     dependency: string;
@@ -18,6 +19,14 @@ type PluginConfig = {
 };
 
 export const PLUGINS: Record<PluginEnum, PluginConfig> = {
+    [PluginEnum.Inventory]: {
+        dependency: "@drincs/pixi-vn-inventory",
+        inkDependencies: ["zod"],
+        mainImports: [],
+        hashtagImport: 'import { createInventoryHandler } from "@drincs/pixi-vn-inventory/ink";',
+        hashtagCall: 'createInventoryHandler({ customerId: "mc" });',
+        manualChunk: "",
+    },
     [PluginEnum.Ink]: {
         dependency: "@drincs/pixi-vn-ink",
         mainImports: [],
@@ -95,7 +104,7 @@ function insertAfterImports(content: string, imports: string[], statements: stri
 }
 
 /** Plugins with Ink hashtag commands, in the order their handlers are registered. */
-const INK_HANDLER_PLUGINS = [PluginEnum.Rigby2D, PluginEnum.Spine2D, PluginEnum.Live2D];
+const INK_HANDLER_PLUGINS = [PluginEnum.Rigby2D, PluginEnum.Spine2D, PluginEnum.Live2D, PluginEnum.Inventory];
 
 const ASEPRITE_DEPENDENCY = "aseprite-converter";
 const LEGACY_ASEPRITE_DEPENDENCY = "@drincs/assetpack-plugin-aseprite";
@@ -371,6 +380,7 @@ export function installPlugins({
 
     if (plugins.includes(PluginEnum.QuestSystem)) installQuestSystem(rootFolder);
     if (plugins.includes(PluginEnum.TimeSystem)) installTimeSystem(rootFolder);
+    if (plugins.includes(PluginEnum.Inventory)) installInventory(rootFolder);
     if (addInk) installTimeInkCommands(rootFolder);
 
     // main file: imports (plus plugin setup statements) after the other imports
@@ -415,6 +425,7 @@ export function installPlugins({
         for (const plugin of inkHandlerPlugins) {
             const { hashtagImport, hashtagCall } = PLUGINS[plugin];
             if (!hashtagImport || !hashtagCall) continue;
+            if (plugin === PluginEnum.Inventory && inventoryInkRegistration.test(content)) continue;
             content = insertAfterImports(content, [hashtagImport]);
             if (!content.includes(hashtagCall)) {
                 content = `${content.replace(/\s*$/, "")}\n\n${hashtagCall}\n`;

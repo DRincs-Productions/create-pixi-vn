@@ -36,6 +36,7 @@ npm create pixi-vn@latest add <plugin>...
 | --- | --- | --- |
 | Quest system | Adds quests to your game with a quest menu in the UI, built on [NQTR](https://pixi-vn.com/nqtr) (`@drincs/nqtr`). | `npm create pixi-vn@latest add quest-system` |
 | Time system | Adds an in-game clock, calendar and [NQTR time configuration](https://pixi-vn.com/nqtr/time) to Visual Novel and Interactive Fiction templates. Point & Click includes its own clock. | `npm create pixi-vn@latest add time-system` |
+| Inventory | Adds a player inventory view (with category filters and equippable items), a read-only money display and example items, initial inventory and shop to Point & Click templates using `@drincs/pixi-vn-inventory`. | `npm create pixi-vn@latest add inventory` |
 | Rigby2D | Lets you show and animate [Rigby2D](https://rigby2d.com/) skeletal animations for characters and objects (`@drincs/pixi-vn-rigby2d`). | `npm create pixi-vn@latest add rigby2d` |
 | Spine 2D | Lets you show and animate [Spine 2D](https://esotericsoftware.com/) skeletal animations for characters and objects (`@drincs/pixi-vn-spine`). | `npm create pixi-vn@latest add spine2d` |
 | Ink | Adds Ink to an existing React template, with an example knot in `ink/ink-example.ink` that TypeScript can call as `narration.call("ink_example", props)`. | `npm create pixi-vn@latest add ink` |
